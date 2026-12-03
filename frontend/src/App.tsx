@@ -17,7 +17,7 @@ interface MatchEnd {
   stats: MatchStats;
 }
 
-const newRoomCode = (): string => Math.random().toString(36).slice(2, 8).toUpperCase();
+const newRoomCode = (): string => Math.random().toString(36).slice(2, 8).padEnd(6, "0").toUpperCase();
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("home");
@@ -28,6 +28,7 @@ export function App() {
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [matchEnd, setMatchEnd] = useState<MatchEnd | null>(null);
   const [suggestedCode, setSuggestedCode] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const ws = useWebSocket((m) => {
     if (m.type === "state") {
@@ -43,6 +44,10 @@ export function App() {
     } else if (m.type === "matchEnd") {
       setMatchEnd(m.payload as MatchEnd);
       setScreen("victory");
+    } else if (m.type === "error") {
+      const p = m.payload as { message?: string } | string;
+      setServerError(typeof p === "string" ? p : (p.message ?? "Server error"));
+      setScreen((s) => (s === "waiting" ? "home" : s));
     }
   });
 
@@ -69,6 +74,7 @@ export function App() {
   const gunState = { p1: gunPlayer(0), p2: gunPlayer(1) };
 
   const join = (code: string) => {
+    setServerError(null);
     if (ws.send({ type: "join", payload: { roomCode: code } })) {
       setRoomCode(code);
       setScreen("waiting");
@@ -90,6 +96,7 @@ export function App() {
     <main>
       <ConnectionOverlay ws={ws} />
       {ws.status === "connecting" && <p>Connecting...</p>}
+      {serverError && <p role="alert">{serverError}</p>}
       {screen === "home" && suggestedCode && <p>New room code: {suggestedCode}</p>}
       {screen === "home" && <HomeScreen disabled={ws.status !== "connected"} onJoin={join} />}
       {screen === "waiting" && <p>Waiting for opponent... (room {roomCode})</p>}
