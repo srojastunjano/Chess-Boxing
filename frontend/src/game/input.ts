@@ -1,4 +1,4 @@
-import { resolveMove } from "@chess-boxing/types/arena";
+import { coverHitDistance, resolveMove } from "@chess-boxing/types/arena";
 import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_RADIUS, type Vec2 } from "./arena";
 
 export const MAX_SPEED = 300; // px/s, mirrors backend GunGameService
@@ -45,4 +45,24 @@ export function clientToArena(clientX: number, clientY: number, rect: DOMRect): 
     x: Math.min(ARENA_WIDTH, Math.max(0, (clientX - rect.left) * sx)),
     y: Math.min(ARENA_HEIGHT, Math.max(0, (clientY - rect.top) * sy)),
   };
+}
+
+/** Prediction error (px) above which the local position snaps to the server's. */
+export const SNAP_DISTANCE = 24;
+const CORRECTION_RATE = 0.1; // fraction of a small error corrected per frame
+
+/** Snap to the server position on large error, otherwise nudge towards it. */
+export function reconcilePosition(predicted: Vec2, server: Vec2): Vec2 {
+  const dx = server.x - predicted.x;
+  const dy = server.y - predicted.y;
+  if (Math.hypot(dx, dy) > SNAP_DISTANCE) return { ...server };
+  return { x: predicted.x + dx * CORRECTION_RATE, y: predicted.y + dy * CORRECTION_RATE };
+}
+
+/** End point of a shot from `from` along unit `aim`: first cover hit or the arena edge. */
+export function tracerEnd(from: Vec2, aim: Vec2): Vec2 {
+  const edgeX = aim.x === 0 ? Infinity : ((aim.x > 0 ? ARENA_WIDTH : 0) - from.x) / aim.x;
+  const edgeY = aim.y === 0 ? Infinity : ((aim.y > 0 ? ARENA_HEIGHT : 0) - from.y) / aim.y;
+  const t = Math.min(edgeX, edgeY, coverHitDistance(from, aim));
+  return { x: from.x + aim.x * t, y: from.y + aim.y * t };
 }

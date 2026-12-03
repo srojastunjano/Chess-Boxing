@@ -6,7 +6,6 @@ import { GunGame } from "./components/GunGame";
 import { HomeScreen } from "./components/HomeScreen";
 import { PhaseDisplay } from "./components/PhaseDisplay";
 import { VictoryScreen, type MatchStats, type WinReason } from "./components/VictoryScreen";
-import { P1_SPAWN, P2_SPAWN, type PlayerGunState } from "./game/arena";
 import { useChessGame } from "./hooks/useChessGame";
 import { useWebSocket } from "./hooks/useWebSocket";
 
@@ -60,14 +59,6 @@ export function App() {
   const opponent = game?.players[1 - myIdx];
   const opponentChessTimeMs = chess.playerColor === "w" ? chess.blackTime : chess.whiteTime;
 
-  const gunPlayer = (i: 0 | 1): PlayerGunState => ({
-    position: i === 0 ? P1_SPAWN : P2_SPAWN,
-    weaponTier: game?.players[i].weaponTier ?? 0,
-    killCount: game?.players[i].kills ?? 0,
-    alive: true,
-  });
-  const gunState = { p1: gunPlayer(0), p2: gunPlayer(1) };
-
   const join = (code: string) => {
     if (ws.send({ type: "join", payload: { roomCode: code } })) {
       setRoomCode(code);
@@ -113,7 +104,9 @@ export function App() {
               error={chess.error}
             />
           ) : (
-            <GunGame gunState={gunState} playerColor={myIdx === 0 ? "p1" : "p2"} socket={ws} />
+            game && (
+              <GunGame gunState={game.gunState} playerColor={myIdx === 0 ? "p1" : "p2"} socket={ws} />
+            )
           )}
         </>
       )}
