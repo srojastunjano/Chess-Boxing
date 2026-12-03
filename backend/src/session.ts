@@ -11,6 +11,10 @@ export interface RoomPlayer {
   socket: WebSocket;
   player: Player;
   color: "w" | "b";
+  /** Secret used to rebind this player to a new socket after a drop; never broadcast. */
+  token: string;
+  /** Smoothed round-trip time in ms (0 until the first pong). */
+  rttMs: number;
 }
 
 export interface Room {
@@ -51,9 +55,25 @@ export class SessionStore {
       id,
       socket,
       color,
+      token: randomUUID(),
+      rttMs: 0,
       player: { id, color, weaponTier: 0, kills: 0, chessTimeMs: INITIAL_CHESS_MS },
     };
     room.players.push(me);
+    this.bySocket.set(socket, { room, me });
+    return { ok: true, room, me };
+  }
+
+  /** Rebind the player owning `token` to a new socket. Only possible while that player is disconnected. */
+  rejoin(socket: WebSocket, rawCode: unknown, token: string): JoinResult {
+    const code = SessionStore.normalize(rawCode);
+    if (!code) return { ok: false, error: "Invalid room code (expected 6 alphanumeric characters)" };
+    if (this.bySocket.has(socket)) return { ok: false, error: "Already in a room" };
+    const room = this.rooms.get(code);
+    const me = room?.players.find((p) => p.token === token);
+    if (!room || !me || !room.match) return { ok: false, error: "Cannot rejoin: unknown room or token" };
+    if (this.bySocket.get(me.socket)?.me === me) return { ok: false, error: "Player is already connected" };
+    me.socket = socket;
     this.bySocket.set(socket, { room, me });
     return { ok: true, room, me };
   }

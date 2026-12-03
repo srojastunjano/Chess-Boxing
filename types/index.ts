@@ -39,3 +39,22 @@ export interface Message<T extends string = string, P = unknown> {
   type: T;
   payload: P;
 }
+
+/** Server -> client 'joined' payload. `token` is a secret for rejoining after a dropped connection. */
+export interface JoinedPayload {
+  playerId: string;
+  token: string;
+  roomCode: string;
+  color: "w" | "b";
+}
+
+/** Client -> server 'join' payload. Send `token` to resume a match as the same player. */
+export interface JoinPayload {
+  roomCode: string;
+  token?: string;
+}
+
+/** Server -> client 'ping' and client -> server 'pong' payload; `t` is echoed back unchanged. */
+export interface PingPayload {
+  t: number;
+}
