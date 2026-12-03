@@ -14,12 +14,12 @@ class TestClient {
   readonly received: Message[] = [];
   private constructor(
     readonly ws: WebSocket,
-    pongDelayMs: number,
+    pongDelayMs: number, // negative = never answer pings
   ) {
     ws.on("message", (data) => {
       const m = JSON.parse(data.toString()) as Message;
       this.received.push(m);
-      if (m.type === "ping") {
+      if (m.type === "ping" && pongDelayMs >= 0) {
         setTimeout(() => {
           if (ws.readyState === WebSocket.OPEN) this.send("pong", m.payload);
         }, pongDelayMs);
@@ -130,6 +130,67 @@ describe("server join / rejoin", () => {
     await evil.waitFor("error");
     assert.ok(!evil.received.some((m) => m.type === "joined"));
     await a.waitFor("state", a.received.length); // original player is still served
+  });
+});
+
+describe("heartbeat and room lifetime", () => {
+  async function rejoin(port: number, token: string): Promise<TestClient> {
+    const c = await client(port);
+    c.send("join", { roomCode: ROOM, token });
+    await c.waitFor("joined");
+    return c;
+  }
+
+  it("terminates a socket that stops answering pings so its player can rejoin", async () => {
+    const port = await start();
+    const a = await client(port, -1);
+    a.send("join", { roomCode: ROOM });
+    const ja = (await a.waitFor("joined")).payload as JoinedPayload;
+    const b = await client(port);
+    b.send("join", { roomCode: ROOM });
+    await b.waitFor("joined");
+    await once(a.ws, "close");
+
+    const a2 = await rejoin(port, ja.token);
+    await a2.waitFor("state");
+    assert.ok(b.ws.readyState === WebSocket.OPEN); // the responsive player was not dropped
+  });
+
+  it("keeps the room when both players drop and lets both rejoin within grace", async () => {
+    const port = await start();
+    const [a, b, ja, jb] = await joinTwo(port);
+    a.ws.terminate();
+    b.ws.terminate();
+    const match = server!.sessions.rooms.get(ROOM)!.match!;
+    for (let i = 0; i < 100 && Object.keys(match.getState().disconnected).length < 2; i++) await sleep(10);
+    assert.equal(Object.keys(match.getState().disconnected).length, 2);
+    assert.ok(server!.sessions.rooms.has(ROOM));
+
+    const a2 = await rejoin(port, ja.token);
+    const b2 = await rejoin(port, jb.token);
+    await a2.waitFor("state");
+    await b2.waitFor("state");
+    await sleep(100);
+    assert.ok(!a2.received.some((m) => m.type === "matchEnd"));
+    assert.ok(!b2.received.some((m) => m.type === "matchEnd"));
+    assert.deepEqual(match.getState().disconnected, {});
+  });
+
+  it("removes a waiting room when its only player leaves", async () => {
+    const port = await start();
+    const a = await client(port);
+    a.send("join", { roomCode: ROOM });
+    const ja = (await a.waitFor("joined")).payload as JoinedPayload;
+    const firstRoom = server!.sessions.rooms.get(ROOM);
+    a.ws.terminate();
+    for (let i = 0; i < 100 && server!.sessions.rooms.has(ROOM); i++) await sleep(10);
+    assert.ok(!server!.sessions.rooms.has(ROOM));
+
+    const b = await client(port);
+    b.send("join", { roomCode: ROOM });
+    const jb = (await b.waitFor("joined")).payload as JoinedPayload;
+    assert.notEqual(jb.playerId, ja.playerId);
+    assert.notEqual(server!.sessions.rooms.get(ROOM), firstRoom);
   });
 });
 

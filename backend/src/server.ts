@@ -11,6 +11,8 @@ import { SessionStore, type Room, type RoomPlayer } from "./session.js";
 
 const PING_INTERVAL_MS = 1000;
 const RTT_ALPHA = 0.2;
+/** A socket that answers no ping for this many intervals is considered dead. */
+const MISSED_PINGS_LIMIT = 3;
 
 /** One-way latency estimate for lag compensation: half the RTT, clamped to the max rewind. */
 export function oneWayLatencyMs(rttMs: number): number {
@@ -79,6 +81,7 @@ function startMatch(room: Room, sessions: SessionStore): void {
 export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): GameServer {
   const wss = new WebSocketServer({ port });
   const sessions = new SessionStore();
+  const lastPongAt = new WeakMap<WebSocket, number>();
 
   const handleMessage = (socket: WebSocket, raw: string): void => {
     let msg: unknown;
@@ -104,6 +107,7 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
         return;
       }
       const { room, me } = r;
+      lastPongAt.set(socket, performance.now());
       send(socket, "joined", { playerId: me.id, token: me.token, roomCode: room.code, color: me.color });
       if (rejoining && room.match) {
         room.match.handleReconnect(me.id);
@@ -115,6 +119,7 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
     }
 
     if (msg.type === "pong") {
+      lastPongAt.set(socket, performance.now());
       const me = sessions.find(socket)?.me;
       if (me && isNum(payload.t)) {
         const rtt = performance.now() - payload.t;
@@ -166,8 +171,7 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
       const r = sessions.leave(socket);
       if (!r) return;
       r.room.match?.handleDisconnect(r.me.id);
-      // Forfeit comes from the match's 30s grace timer; stop ticking when nobody is left.
-      if (r.empty) r.room.match?.stop();
+      // Forfeit comes from the match's 30s grace timer, which keeps ticking while the room is kept.
     });
   });
 
@@ -183,8 +187,14 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
   }, TICK_MS);
 
   const pingTimer = setInterval(() => {
+    const now = performance.now();
     for (const room of sessions.rooms.values()) {
-      for (const p of room.players) send(p.socket, "ping", { t: performance.now() });
+      for (const p of room.players) {
+        if (sessions.find(p.socket)?.me !== p) continue; // disconnected, in grace
+        // Half-open socket: terminate so the normal close path starts the grace period.
+        if (now - (lastPongAt.get(p.socket) ?? now) > MISSED_PINGS_LIMIT * pingIntervalMs) p.socket.terminate();
+        else send(p.socket, "ping", { t: now });
+      }
     }
   }, pingIntervalMs);
 
