@@ -82,14 +82,14 @@ export class SessionStore {
     return this.bySocket.get(socket);
   }
 
-  /** Remove a socket from its room; deletes the room once empty. */
+  /** Remove a socket from its room. An empty room is deleted unless its match is running (players may rejoin within grace). */
   leave(socket: WebSocket): { room: Room; me: RoomPlayer; empty: boolean } | undefined {
     const entry = this.bySocket.get(socket);
     if (!entry) return undefined;
     this.bySocket.delete(socket);
     const { room, me } = entry;
     const empty = room.players.every((p) => !this.bySocket.has(p.socket));
-    if (empty) this.rooms.delete(room.code);
+    if (empty && !room.match) this.rooms.delete(room.code);
     return { room, me, empty };
   }
 
