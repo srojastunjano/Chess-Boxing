@@ -1,8 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { Player } from "../../../types/index.js";
+import { P1_SPAWN, P2_SPAWN } from "@chess-boxing/types/arena";
 import {
-  ARENA_HEIGHT,
-  ARENA_WIDTH,
   HISTORY_WINDOW_MS,
   advanceWeapon,
   bindPlayer,
@@ -62,12 +61,12 @@ export class GunManager extends EventEmitter {
     }
   }
 
-  /** Register both players at opposite-corner bases (default) and reset state. */
+  /** Register both players at the shared spawns (default) and reset state. */
   setPlayers(
     p1: Player,
     p2: Player,
-    p1Base: Vec2 = { x: 20, y: 20 },
-    p2Base: Vec2 = { x: ARENA_WIDTH - 20, y: ARENA_HEIGHT - 20 },
+    p1Base: Vec2 = P1_SPAWN,
+    p2Base: Vec2 = P2_SPAWN,
     now: number = Date.now(),
   ): void {
     for (const e of this.entries.values()) unbindPlayer(e.player);
