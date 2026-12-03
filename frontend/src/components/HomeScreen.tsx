@@ -6,12 +6,14 @@ interface Props {
   onJoin: (roomCode: string) => void;
 }
 
+const ROOM_CODE_LENGTH = 6;
+
 export function HomeScreen({ disabled, onJoin }: Props) {
   const [code, setCode] = useState("");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (code.length > 0) onJoin(code);
+    if (code.length === ROOM_CODE_LENGTH) onJoin(code);
   };
 
   return (
@@ -21,12 +23,12 @@ export function HomeScreen({ disabled, onJoin }: Props) {
         Room code{" "}
         <input
           value={code}
-          maxLength={8}
+          maxLength={ROOM_CODE_LENGTH}
           autoFocus
           onChange={(e) => setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())}
         />
       </label>
-      <button type="submit" disabled={disabled || code.length === 0}>
+      <button type="submit" disabled={disabled || code.length !== ROOM_CODE_LENGTH}>
         Join
       </button>
     </form>
