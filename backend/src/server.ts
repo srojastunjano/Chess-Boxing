@@ -1,5 +1,6 @@
 import { WebSocket, WebSocketServer } from "ws";
 import type { GameState, Message, StatePayload, Vec2 } from "../../types/index.js";
+import { MAX_REWIND_MS } from "./services/GunGameService.js";
 import { TICK_MS } from "./managers/GunManager.js";
 import {
   MatchManager,
@@ -7,6 +8,14 @@ import {
   type PhaseChangeEvent,
 } from "./managers/MatchManager.js";
 import { SessionStore, type Room, type RoomPlayer } from "./session.js";
+
+const PING_INTERVAL_MS = 1000;
+const RTT_ALPHA = 0.2;
+
+/** One-way latency estimate for lag compensation: half the RTT, clamped to the max rewind. */
+export function oneWayLatencyMs(rttMs: number): number {
+  return Math.min(MAX_REWIND_MS, Math.max(0, rttMs / 2));
+}
 
 export interface GameServer {
   wss: WebSocketServer;
@@ -67,7 +76,7 @@ function startMatch(room: Room, sessions: SessionStore): void {
   match.gun?.stop();
 }
 
-export function createServer(port = 8080): GameServer {
+export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): GameServer {
   const wss = new WebSocketServer({ port });
   const sessions = new SessionStore();
 
@@ -86,12 +95,31 @@ export function createServer(port = 8080): GameServer {
     const payload = isObj(msg.payload) ? msg.payload : {};
 
     if (msg.type === "join") {
-      const r = sessions.join(socket, payload.roomCode);
+      const rejoining = typeof payload.token === "string";
+      const r = rejoining
+        ? sessions.rejoin(socket, payload.roomCode, payload.token as string)
+        : sessions.join(socket, payload.roomCode);
       if (!r.ok) {
         send(socket, "error", { message: r.error });
         return;
       }
-      if (r.room.players.length === 2) startMatch(r.room, sessions);
+      const { room, me } = r;
+      send(socket, "joined", { playerId: me.id, token: me.token, roomCode: room.code, color: me.color });
+      if (rejoining && room.match) {
+        room.match.handleReconnect(me.id);
+        const { phase, timeRemaining } = room.match.getState();
+        send(socket, "phaseChange", { phase, timeRemaining } satisfies PhaseChangeEvent);
+        send(socket, "state", buildState(room, room.match, me));
+      } else if (room.players.length === 2) startMatch(room, sessions);
+      return;
+    }
+
+    if (msg.type === "pong") {
+      const me = sessions.find(socket)?.me;
+      if (me && isNum(payload.t)) {
+        const rtt = performance.now() - payload.t;
+        if (rtt >= 0) me.rttMs = me.rttMs === 0 ? rtt : me.rttMs + RTT_ALPHA * (rtt - me.rttMs);
+      }
       return;
     }
 
@@ -128,7 +156,7 @@ export function createServer(port = 8080): GameServer {
         send(socket, "move_rejected", { error: "Malformed shot" });
         return;
       }
-      match.handleGunShot(me.id, payload.aim, 0);
+      match.handleGunShot(me.id, payload.aim, oneWayLatencyMs(me.rttMs));
     }
   };
 
@@ -154,11 +182,18 @@ export function createServer(port = 8080): GameServer {
     }
   }, TICK_MS);
 
+  const pingTimer = setInterval(() => {
+    for (const room of sessions.rooms.values()) {
+      for (const p of room.players) send(p.socket, "ping", { t: performance.now() });
+    }
+  }, pingIntervalMs);
+
   return {
     wss,
     sessions,
     close() {
       clearInterval(tickTimer);
+      clearInterval(pingTimer);
       for (const room of sessions.rooms.values()) room.match?.stop();
       wss.close();
     },

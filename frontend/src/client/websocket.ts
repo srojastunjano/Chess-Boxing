@@ -1,4 +1,4 @@
-import type { Message } from "../../../types/index";
+import type { JoinedPayload, JoinPayload, Message } from "../../../types/index";
 
 export const WS_URL = "ws://localhost:8080";
 export const GRACE_PERIOD_MS = 30_000;
@@ -43,6 +43,7 @@ export function createWebSocketClient(url: string = WS_URL): WebSocketClient {
   let attempt = 0;
   let lostAt: number | null = null;
   let manualClose = false;
+  let session: JoinPayload | null = null;
 
   function emit<K extends keyof ClientEvents>(event: K, data: ClientEvents[K]): void {
     (handlers[event] as Set<Handler<K>>).forEach((h) => h(data));
@@ -60,11 +61,26 @@ export function createWebSocketClient(url: string = WS_URL): WebSocketClient {
       attempt = 0;
       lostAt = null;
       emit("connect", undefined);
+      // After a drop, resume the same player instead of joining as a stranger.
+      if (session) {
+        ws.send(JSON.stringify({ type: "join", payload: session } satisfies Message<"join", JoinPayload>));
+      }
     };
     ws.onmessage = (ev: MessageEvent) => {
       try {
         const parsed: unknown = JSON.parse(String(ev.data));
-        if (isMessage(parsed)) emit("message", parsed);
+        if (!isMessage(parsed)) return;
+        if (parsed.type === "ping") {
+          ws.send(JSON.stringify({ type: "pong", payload: parsed.payload }));
+          return;
+        }
+        if (parsed.type === "joined") {
+          const { roomCode, token } = parsed.payload as JoinedPayload;
+          session = { roomCode, token };
+        } else if (parsed.type === "matchEnd") {
+          session = null;
+        }
+        emit("message", parsed);
       } catch {
         emit("error", "Received malformed message");
       }
@@ -112,6 +128,7 @@ export function createWebSocketClient(url: string = WS_URL): WebSocketClient {
     },
     disconnect() {
       manualClose = true;
+      session = null;
       clearTimer();
       const ws = socket;
       if (ws) ws.close();
