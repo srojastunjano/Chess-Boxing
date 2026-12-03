@@ -1,0 +1,9 @@
+{
+  "name": "chess-boxing",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["backend", "frontend"],
+  "scripts": {
+    "build": "npm run build --workspaces"
+  }
+}
