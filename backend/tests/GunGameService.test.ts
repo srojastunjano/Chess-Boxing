@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Player } from "../../../types/index.js";
+import type { Player } from "../../types/index.js";
 import {
   advanceWeapon,
   bindPlayer,
@@ -9,8 +9,8 @@ import {
   respawnPlayer,
   validateMove,
   type PositionSample,
-} from "./GunGameService.js";
-import { GunManager } from "../managers/GunManager.js";
+} from "../src/services/GunGameService.js";
+import { GunManager } from "../src/managers/GunManager.js";
 
 const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 0 });
 
