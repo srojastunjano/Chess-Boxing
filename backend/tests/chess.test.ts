@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ChessManager } from "./managers/ChessManager.js";
-import { checkGameStatus, initializeGame, validateMove } from "./services/ChessService.js";
+import { ChessManager } from "../src/managers/ChessManager.js";
+import { checkGameStatus, initializeGame, validateMove } from "../src/services/ChessService.js";
 
 function clocked() {
   let t = 0;
