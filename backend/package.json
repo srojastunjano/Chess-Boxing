@@ -5,7 +5,7 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -b",
-    "test": "tsc -b && node --test dist/",
+    "test": "tsc -b && tsc -p tests && node --import tsx --test \"tests/**/*.test.ts\"",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js"
   },
