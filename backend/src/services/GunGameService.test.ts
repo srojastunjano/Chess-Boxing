@@ -1,0 +1,115 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Player } from "../../../types/index.js";
+import {
+  advanceWeapon,
+  bindPlayer,
+  initializeGame,
+  processShot,
+  respawnPlayer,
+  validateMove,
+  type PositionSample,
+} from "./GunGameService.js";
+import { GunManager } from "../managers/GunManager.js";
+
+const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 0 });
+
+test("initializeGame returns fresh states at bases", () => {
+  const { p1, p2 } = initializeGame({ x: 20, y: 20 }, { x: 780, y: 580 });
+  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true });
+  assert.deepEqual(p2.position, { x: 780, y: 580 });
+});
+
+test("valid shot hits target on the ray", () => {
+  const r = processShot(mk("a"), 0, { x: 400, y: 300 }, { shooterPos: { x: 100, y: 300 }, aim: { x: 1, y: 0 }, now: 1000 });
+  assert.equal(r.hit, true);
+});
+
+test("miss when aim is off target or behind shooter", () => {
+  const base = { shooterPos: { x: 100, y: 300 }, now: 1000 };
+  assert.equal(processShot(mk("a"), 0, { x: 400, y: 300 }, { ...base, aim: { x: 0, y: 1 } }).hit, false);
+  assert.equal(processShot(mk("a"), 0, { x: 400, y: 300 }, { ...base, aim: { x: -1, y: 0 } }).hit, false);
+});
+
+test("no hit inside the safe zone", () => {
+  const r = processShot(mk("a"), 0, { x: 20, y: 20 }, { shooterPos: { x: 200, y: 20 }, aim: { x: -1, y: 0 }, now: 1 });
+  assert.equal(r.hit, false);
+});
+
+test("validateMove clamps speed and arena", () => {
+  const p = validateMove({ x: 100, y: 100 }, { x: 500, y: 100 }, 100);
+  assert.ok(Math.abs(p.x - 130) < 1e-9);
+  assert.deepEqual(validateMove({ x: 5, y: 5 }, { x: -50, y: -50 }, 10000), { x: 0, y: 0 });
+});
+
+test("weapon advances, caps at knife, kills count", () => {
+  const p = mk("w");
+  const { p1 } = initializeGame({ x: 0, y: 0 }, { x: 1, y: 1 });
+  bindPlayer(p, p1, { x: 0, y: 0 });
+  advanceWeapon(p);
+  assert.equal(p.weaponTier, 1);
+  assert.equal(p1.weaponTier, 1);
+  assert.equal(p1.killCount, 1);
+  p.weaponTier = 19;
+  advanceWeapon(p);
+  assert.equal(p.weaponTier, 19);
+  assert.equal(p.kills, 2);
+});
+
+test("respawn returns to base keeping tier and kills", () => {
+  const p = mk("r");
+  p.weaponTier = 5;
+  p.kills = 5;
+  const { p1 } = initializeGame({ x: 20, y: 20 }, { x: 1, y: 1 });
+  bindPlayer(p, p1, { x: 20, y: 20 });
+  p1.position = { x: 300, y: 300 };
+  p1.alive = false;
+  respawnPlayer(p);
+  assert.deepEqual(p1.position, { x: 20, y: 20 });
+  assert.equal(p1.alive, true);
+  assert.equal(p.weaponTier, 5);
+  assert.equal(p.kills, 5);
+});
+
+// Target moves 0 -> 300 along x=400 at 600px/s; shot arrives at t=500.
+const history: PositionSample[] = [
+  { t: 0, pos: { x: 400, y: 0 } },
+  { t: 500, pos: { x: 400, y: 300 } },
+];
+for (const latency of [50, 100, 150]) {
+  test(`lag compensation rewinds ${latency}ms`, () => {
+    const shooterPos = { x: 100, y: 300 };
+    const rewoundY = 300 - 0.6 * latency;
+    const aim = { x: 300, y: rewoundY - 300 };
+    const withComp = processShot(mk("a"), latency, { x: 400, y: 300 }, { shooterPos, aim, history, now: 500 });
+    assert.equal(withComp.hit, true);
+    assert.ok(Math.abs((withComp.targetAtShotTime?.y ?? 0) - rewoundY) < 1e-9);
+    const noComp = processShot(mk("a"), 0, { x: 400, y: 300 }, { shooterPos, aim, history, now: 500 });
+    assert.equal(noComp.hit, false);
+  });
+}
+
+test("GunManager emits shot, kill, respawn, state; knife kill wins", () => {
+  const m = new GunManager();
+  const a = mk("a");
+  const b = mk("b");
+  m.setPlayers(a, b, { x: 100, y: 300 }, { x: 400, y: 300 }, 0);
+  const events: string[] = [];
+  let win: boolean | undefined;
+  for (const e of ["shot", "kill", "respawn", "state"]) m.on(e, (ev: unknown) => {
+    events.push(e);
+    if (e === "kill") win = (ev as { win: boolean }).win;
+  });
+  assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10), true);
+  assert.deepEqual(events, ["shot", "kill", "respawn"]);
+  assert.equal(a.weaponTier, 1);
+  assert.equal(a.kills, 1);
+  assert.deepEqual(m.getState("b")?.position, { x: 400, y: 300 });
+  m.tick(20);
+  assert.equal(events.at(-1), "state");
+  // knife win
+  m.setPlayers(a, b, { x: 100, y: 300 }, { x: 400, y: 300 }, 0);
+  a.weaponTier = 19;
+  m.handleShot("a", { x: 1, y: 0 }, 0, 10);
+  assert.equal(win, true);
+});

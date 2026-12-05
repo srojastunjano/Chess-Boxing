@@ -1,0 +1,166 @@
+import type { Player } from "../../../types/index.js";
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface PlayerGunState {
+  position: Vec2;
+  weaponTier: number;
+  killCount: number;
+  alive: boolean;
+}
+
+/** A timestamped position, used for server-rewind lag compensation. */
+export interface PositionSample {
+  t: number;
+  pos: Vec2;
+}
+
+/** Extra data needed to resolve a hitscan shot. */
+export interface ShotContext {
+  shooterPos: Vec2;
+  /** Aim direction (need not be normalized). */
+  aim: Vec2;
+  /** Target's recent positions, oldest first. If empty, targetPos is used as-is. */
+  history?: readonly PositionSample[];
+  /** Server time of shot receipt in ms (default Date.now()). */
+  now?: number;
+}
+
+export const ARENA_WIDTH = 800;
+export const ARENA_HEIGHT = 600;
+export const SAFE_ZONE = 40;
+export const PLAYER_RADIUS = 16;
+export const MAX_SPEED = 300; // px/s
+export const MAX_WEAPON_TIER = 19; // knife
+export const MAX_REWIND_MS = 200;
+export const HISTORY_WINDOW_MS = 1000;
+
+interface Binding {
+  state: PlayerGunState;
+  base: Vec2;
+}
+const bindings = new Map<string, Binding>();
+
+export function initializeGame(
+  p1BasePos: Vec2,
+  p2BasePos: Vec2,
+): { p1: PlayerGunState; p2: PlayerGunState } {
+  const fresh = (base: Vec2): PlayerGunState => ({
+    position: { ...base },
+    weaponTier: 0,
+    killCount: 0,
+    alive: true,
+  });
+  return { p1: fresh(p1BasePos), p2: fresh(p2BasePos) };
+}
+
+/** Associate a player with its gun state and base so respawn/advance can update it. */
+export function bindPlayer(player: Player, state: PlayerGunState, base: Vec2): void {
+  bindings.set(player.id, { state, base: { ...base } });
+}
+
+export function unbindPlayer(player: Player): void {
+  bindings.delete(player.id);
+}
+
+/** Clamp a requested move to the arena and the max speed over dtMs. */
+export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2 {
+  const maxDist = (MAX_SPEED * Math.max(0, dtMs)) / 1000;
+  let dx = requested.x - current.x;
+  let dy = requested.y - current.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxDist) {
+    const k = dist === 0 ? 0 : maxDist / dist;
+    dx *= k;
+    dy *= k;
+  }
+  return {
+    x: Math.min(ARENA_WIDTH, Math.max(0, current.x + dx)),
+    y: Math.min(ARENA_HEIGHT, Math.max(0, current.y + dy)),
+  };
+}
+
+export function isInSafeZone(pos: Vec2): boolean {
+  const left = pos.x <= SAFE_ZONE;
+  const right = pos.x >= ARENA_WIDTH - SAFE_ZONE;
+  const top = pos.y <= SAFE_ZONE;
+  const bottom = pos.y >= ARENA_HEIGHT - SAFE_ZONE;
+  return (left && top) || (right && bottom) || (left && bottom) || (right && top);
+}
+
+/** Interpolated position at time t; clamps to the oldest/newest sample. */
+export function positionAt(history: readonly PositionSample[], t: number): Vec2 | undefined {
+  if (history.length === 0) return undefined;
+  const first = history[0]!;
+  if (t <= first.t) return { ...first.pos };
+  for (let i = 1; i < history.length; i++) {
+    const a = history[i - 1]!;
+    const b = history[i]!;
+    if (t <= b.t) {
+      const span = b.t - a.t;
+      const f = span === 0 ? 1 : (t - a.t) / span;
+      return { x: a.pos.x + (b.pos.x - a.pos.x) * f, y: a.pos.y + (b.pos.y - a.pos.y) * f };
+    }
+  }
+  return { ...history[history.length - 1]!.pos };
+}
+
+/** Instant ray vs circle test. */
+export function rayHitsCircle(origin: Vec2, dir: Vec2, center: Vec2, radius: number): boolean {
+  const len = Math.hypot(dir.x, dir.y);
+  if (len === 0) return false;
+  const dx = dir.x / len;
+  const dy = dir.y / len;
+  const cx = center.x - origin.x;
+  const cy = center.y - origin.y;
+  const along = cx * dx + cy * dy;
+  if (along < 0) return false;
+  const perp = Math.abs(cx * dy - cy * dx);
+  return perp <= radius;
+}
+
+/**
+ * Server-rewind hitscan. The target is rewound by its estimated latency
+ * (clamped to MAX_REWIND_MS) and the ray is tested against that position.
+ */
+export function processShot(
+  _shooter: Player,
+  targetLatency: number,
+  targetPos: Vec2,
+  ctx: ShotContext,
+): { hit: boolean; targetAtShotTime?: Vec2 } {
+  const now = ctx.now ?? Date.now();
+  const latency = Math.min(MAX_REWIND_MS, Math.max(0, targetLatency));
+  const rewound =
+    (ctx.history && positionAt(ctx.history, now - latency)) || { ...targetPos };
+  const hit =
+    !isInSafeZone(rewound) && rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS);
+  return { hit, targetAtShotTime: rewound };
+}
+
+/** Return the player to their base; weapon tier and kills persist. */
+export function respawnPlayer(player: Player): void {
+  const b = bindings.get(player.id);
+  if (!b) return;
+  b.state.position = { ...b.base };
+  b.state.alive = true;
+}
+
+/** On kill: +1 kill, next weapon (capped at knife). Winning is decided by isKnifeKill beforehand. */
+export function advanceWeapon(player: Player): void {
+  player.kills += 1;
+  player.weaponTier = Math.min(MAX_WEAPON_TIER, player.weaponTier + 1);
+  const b = bindings.get(player.id);
+  if (b) {
+    b.state.killCount = player.kills;
+    b.state.weaponTier = player.weaponTier;
+  }
+}
+
+/** True if a kill by this player (at current tier) wins the match. */
+export function isKnifeKill(player: Player): boolean {
+  return player.weaponTier >= MAX_WEAPON_TIER;
+}
