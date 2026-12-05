@@ -5,8 +5,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { WebSocket } from "ws";
 import type { AddressInfo } from "node:net";
 import type { JoinedPayload, Message } from "../../types/index.js";
-import { createServer, oneWayLatencyMs, type GameServer } from "./server.js";
-import { MAX_REWIND_MS } from "./services/GunGameService.js";
+import { createServer, oneWayLatencyMs, type GameServer } from "../src/server.js";
+import { MAX_REWIND_MS } from "../src/services/GunGameService.js";
 
 const ROOM = "ABC123";
 
