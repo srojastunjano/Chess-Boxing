@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Player } from "../../../types/index.js";
+import type { Player } from "../../types/index.js";
 import {
   GRACE_MS,
   MatchManager,
   PHASE_MS,
   type MatchEndEvent,
   type PhaseChangeEvent,
-} from "./MatchManager.js";
+} from "../src/managers/MatchManager.js";
 
 const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 0 });
 
