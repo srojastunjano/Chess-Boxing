@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Message } from "../../../types/index";
+import type { ChessMovePayload, Message } from "../../../types/index";
 import type { UseWebSocket } from "./useWebSocket";
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -50,7 +50,7 @@ function errorText(p: unknown): string {
 
 /**
  * Tracks chess state from server messages ('chess_state' / 'state' with a ChessStatePayload,
- * 'move_rejected' / 'error' with a string or {message}) and sends moves as {type:'move', payload:{from,to}}.
+ * 'move_rejected' / 'error' with a string or {message}) and sends moves as {type:'chessMove', payload:{from,to}}.
  */
 export function useChessGame({ socket, roomCode }: UseChessGameArgs): UseChessGame {
   const { send, lastMessage } = socket;
@@ -89,7 +89,7 @@ export function useChessGame({ socket, roomCode }: UseChessGameArgs): UseChessGa
   const makeMove = useCallback(
     (from: string, to: string) => {
       setError(null);
-      const msg: Message<"move", { from: string; to: string }> = { type: "move", payload: { from, to } };
+      const msg: Message<"chessMove", ChessMovePayload> = { type: "chessMove", payload: { from, to } };
       if (!send(msg)) setError("Not connected");
     },
     [send],
