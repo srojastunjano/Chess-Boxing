@@ -39,3 +39,16 @@ export interface Message<T extends string = string, P = unknown> {
   type: T;
   payload: P;
 }
+
+/** Client -> server 'chessMove' payload. */
+export interface ChessMovePayload {
+  from: string;
+  to: string;
+}
+
+/** Client -> server 'gunMove' payload. `position` is the client's predicted position. */
+export interface GunMovePayload {
+  direction: Vec2;
+  speed: number;
+  position?: Vec2;
+}
