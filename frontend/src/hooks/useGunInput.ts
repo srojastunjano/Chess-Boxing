@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Message } from "../../../types/index";
+import type { GunMovePayload, Message } from "../../../types/index";
 import { P1_SPAWN, P2_SPAWN, type Vec2 } from "../game/arena";
 import {
   INPUT_HZ,
@@ -84,10 +84,12 @@ export function useGunInput({ socket, playerColor, arena }: UseGunInputOptions):
       const moving = dir.x !== 0 || dir.y !== 0;
       if (moving) positionRef.current = stepPosition(positionRef.current, dir, MAX_SPEED, dt);
       if (moving || wasMoving) {
-        sendRef.current({
-          type: "move",
-          payload: { direction: dir, speed: moving ? MAX_SPEED : 0, position: positionRef.current },
-        });
+        const payload: GunMovePayload = {
+          direction: dir,
+          speed: moving ? MAX_SPEED : 0,
+          position: positionRef.current,
+        };
+        sendRef.current({ type: "gunMove", payload });
       }
       wasMoving = moving;
     }, TICK_MS);
