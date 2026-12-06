@@ -58,3 +58,16 @@ export interface JoinPayload {
 export interface PingPayload {
   t: number;
 }
+
+/** Client -> server 'chessMove' payload. */
+export interface ChessMovePayload {
+  from: string;
+  to: string;
+}
+
+/** Client -> server 'gunMove' payload. `position` is the client's predicted position. */
+export interface GunMovePayload {
+  direction: Vec2;
+  speed: number;
+  position?: Vec2;
+}

@@ -1,5 +1,5 @@
 import { WebSocket, WebSocketServer } from "ws";
-import type { GameState, Message, StatePayload, Vec2 } from "../../types/index.js";
+import type { ChessMovePayload, GameState, GunMovePayload, Message, StatePayload, Vec2 } from "../../types/index.js";
 import { MAX_REWIND_MS } from "./services/GunGameService.js";
 import { TICK_MS } from "./managers/GunManager.js";
 import {
@@ -131,32 +131,38 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
     }
     const { me } = entry;
 
-    if (msg.type === "move") {
-      if (typeof payload.from === "string" && typeof payload.to === "string") {
-        const res = match.handleChessMove(me.id, payload.from, payload.to);
-        if (!res.legal) send(socket, "move_rejected", { error: res.error ?? "Illegal move" });
-      } else if (isNum(payload.speed) && isObj(payload.direction)) {
-        const cur = match.gun?.getState(me.id)?.position;
-        if (!cur) return;
-        // Client position is a prediction; the server clamps it by speed/arena. Fall back to direction.
-        const requested = isVec(payload.position)
-          ? payload.position
-          : isVec(payload.direction)
-            ? {
-                x: cur.x + payload.direction.x * payload.speed * (TICK_MS / 1000),
-                y: cur.y + payload.direction.y * payload.speed * (TICK_MS / 1000),
-              }
-            : cur;
-        match.handleGunMove(me.id, requested);
-      } else {
-        send(socket, "move_rejected", { error: "Malformed move" });
+    if (msg.type === "chessMove") {
+      const { from, to } = payload as Partial<ChessMovePayload>;
+      if (typeof from !== "string" || typeof to !== "string") {
+        send(socket, "move_rejected", { error: "Malformed chessMove" });
+        return;
       }
+      const res = match.handleChessMove(me.id, from, to);
+      if (!res.legal) send(socket, "move_rejected", { error: res.error ?? "Illegal move" });
+    } else if (msg.type === "gunMove") {
+      const { direction, speed, position } = payload as Partial<GunMovePayload>;
+      if (!isNum(speed) || !isVec(direction)) {
+        send(socket, "move_rejected", { error: "Malformed gunMove" });
+        return;
+      }
+      const cur = match.gun?.getState(me.id)?.position;
+      if (!cur) return;
+      // Client position is a prediction; the server clamps it by speed/arena. Fall back to direction.
+      const requested = isVec(position)
+        ? position
+        : {
+            x: cur.x + direction.x * speed * (TICK_MS / 1000),
+            y: cur.y + direction.y * speed * (TICK_MS / 1000),
+          };
+      match.handleGunMove(me.id, requested);
     } else if (msg.type === "shot") {
       if (!isVec(payload.aim)) {
         send(socket, "move_rejected", { error: "Malformed shot" });
         return;
       }
       match.handleGunShot(me.id, payload.aim, oneWayLatencyMs(me.rttMs));
+    } else {
+      send(socket, "error", { message: `Unknown message type: ${msg.type}` });
     }
   };
 
