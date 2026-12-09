@@ -206,7 +206,7 @@ describe("latency measurement", () => {
 
   it("ignores spoofed and unsolicited pongs", async () => {
     const port = await start();
-    const a = await client(port, 60_000); // never answers pings itself
+    const a = await client(port, -1); // never answers pings itself
     a.send("join", { roomCode: ROOM });
     await a.waitFor("joined");
     const [white] = server!.sessions.rooms.get(ROOM)!.players;
