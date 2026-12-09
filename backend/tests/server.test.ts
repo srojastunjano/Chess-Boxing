@@ -51,7 +51,7 @@ let server: GameServer | null = null;
 const clients: TestClient[] = [];
 
 async function start(): Promise<number> {
-  server = createServer(0, 20);
+  server = createServer(0, 50);
   if (!server.wss.address()) await once(server.wss, "listening");
   return (server.wss.address() as AddressInfo).port;
 }
@@ -117,7 +117,7 @@ describe("server join / rejoin", () => {
     a.ws.terminate();
     const c = await client(port);
     c.send("join", { roomCode: ROOM, token: "not-the-token" });
-    const err = await c.waitFor("error");
+    const err = await c.waitFor("rejoinFailed");
     assert.ok((err.payload as { message: string }).message.length > 0);
     assert.ok(!c.received.some((m) => m.type === "joined"));
   });
@@ -127,7 +127,7 @@ describe("server join / rejoin", () => {
     const [a, , ja] = await joinTwo(port);
     const evil = await client(port);
     evil.send("join", { roomCode: ROOM, token: ja.token });
-    await evil.waitFor("error");
+    await evil.waitFor("rejoinFailed");
     assert.ok(!evil.received.some((m) => m.type === "joined"));
     await a.waitFor("state", a.received.length); // original player is still served
   });
@@ -202,6 +202,17 @@ describe("latency measurement", () => {
     for (let i = 0; i < 100 && !(black!.rttMs > 0 && white!.rttMs > 0); i++) await sleep(10);
     assert.ok(white!.rttMs > 0);
     assert.ok(black!.rttMs >= 15, `20ms pong delay should show in RTT, got ${black!.rttMs}`);
+  });
+
+  it("ignores spoofed and unsolicited pongs", async () => {
+    const port = await start();
+    const a = await client(port, 60_000); // never answers pings itself
+    a.send("join", { roomCode: ROOM });
+    await a.waitFor("joined");
+    const [white] = server!.sessions.rooms.get(ROOM)!.players;
+    for (let i = 0; i < 5; i++) a.send("pong", { t: -1e9 });
+    await sleep(100);
+    assert.ok(white!.rttMs < 1000, `spoofed pong leaked into RTT: ${white!.rttMs}`);
   });
 
   it("converts RTT to a one-way latency clamped to the max rewind", () => {
