@@ -79,6 +79,7 @@ function startMatch(room: Room, sessions: SessionStore): void {
 export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): GameServer {
   const wss = new WebSocketServer({ port });
   const sessions = new SessionStore();
+  const pingSentAt = new WeakMap<WebSocket, number>();
 
   const handleMessage = (socket: WebSocket, raw: string): void => {
     let msg: unknown;
@@ -100,7 +101,7 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
         ? sessions.rejoin(socket, payload.roomCode, payload.token as string)
         : sessions.join(socket, payload.roomCode);
       if (!r.ok) {
-        send(socket, "error", { message: r.error });
+        send(socket, rejoining ? "rejoinFailed" : "error", { message: r.error });
         return;
       }
       const { room, me } = r;
@@ -115,10 +116,14 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
     }
 
     if (msg.type === "pong") {
+      // RTT is timed from our own ping, never the client's echo. A client can still inflate it by
+      // delaying pongs, bounded by MAX_REWIND_MS.
       const me = sessions.find(socket)?.me;
-      if (me && isNum(payload.t)) {
-        const rtt = performance.now() - payload.t;
-        if (rtt >= 0) me.rttMs = me.rttMs === 0 ? rtt : me.rttMs + RTT_ALPHA * (rtt - me.rttMs);
+      const sentAt = pingSentAt.get(socket);
+      if (me && sentAt !== undefined) {
+        pingSentAt.delete(socket);
+        const rtt = performance.now() - sentAt;
+        me.rttMs = me.rttMs === 0 ? rtt : me.rttMs + RTT_ALPHA * (rtt - me.rttMs);
       }
       return;
     }
@@ -190,7 +195,11 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
 
   const pingTimer = setInterval(() => {
     for (const room of sessions.rooms.values()) {
-      for (const p of room.players) send(p.socket, "ping", { t: performance.now() });
+      for (const p of room.players) {
+        const t = performance.now();
+        pingSentAt.set(p.socket, t);
+        send(p.socket, "ping", { t });
+      }
     }
   }, pingIntervalMs);
 
