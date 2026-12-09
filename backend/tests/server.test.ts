@@ -19,7 +19,7 @@ class TestClient {
     ws.on("message", (data) => {
       const m = JSON.parse(data.toString()) as Message;
       this.received.push(m);
-      if (m.type === "ping") {
+      if (m.type === "ping" && Number.isFinite(pongDelayMs)) {
         setTimeout(() => {
           if (ws.readyState === WebSocket.OPEN) this.send("pong", m.payload);
         }, pongDelayMs);
@@ -145,7 +145,7 @@ describe("latency measurement", () => {
 
   it("ignores spoofed and unsolicited pongs", async () => {
     const port = await start();
-    const a = await client(port, 60_000); // never answers pings itself
+    const a = await client(port, Infinity); // never answers pings itself
     a.send("join", { roomCode: ROOM });
     await a.waitFor("joined");
     const [white] = server!.sessions.rooms.get(ROOM)!.players;
