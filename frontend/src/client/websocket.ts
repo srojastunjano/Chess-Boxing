@@ -4,6 +4,7 @@ export const WS_URL = "ws://localhost:8080";
 export const GRACE_PERIOD_MS = 30_000;
 const BASE_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 30_000;
+const SESSION_KEY = "chess-boxing-session";
 
 export type ConnectionStatus = "connecting" | "connected" | "disconnected" | "error";
 
@@ -31,6 +32,24 @@ function isMessage(value: unknown): value is Message {
   return typeof value === "object" && value !== null && typeof (value as { type?: unknown }).type === "string";
 }
 
+// sessionStorage is per-tab and survives reloads; it may be missing or throw (Node, privacy modes).
+function loadSession(): JoinPayload | null {
+  try {
+    return JSON.parse(globalThis.sessionStorage?.getItem(SESSION_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session: JoinPayload | null): void {
+  try {
+    if (session) globalThis.sessionStorage?.setItem(SESSION_KEY, JSON.stringify(session));
+    else globalThis.sessionStorage?.removeItem(SESSION_KEY);
+  } catch {
+    // Storage unavailable: the session just won't survive a reload.
+  }
+}
+
 export function createWebSocketClient(url: string = WS_URL): WebSocketClient {
   const handlers: { [K in keyof ClientEvents]: Set<Handler<K>> } = {
     connect: new Set(),
@@ -43,7 +62,7 @@ export function createWebSocketClient(url: string = WS_URL): WebSocketClient {
   let attempt = 0;
   let lostAt: number | null = null;
   let manualClose = false;
-  let session: JoinPayload | null = null;
+  let session = loadSession();
 
   function emit<K extends keyof ClientEvents>(event: K, data: ClientEvents[K]): void {
     (handlers[event] as Set<Handler<K>>).forEach((h) => h(data));
@@ -77,8 +96,10 @@ export function createWebSocketClient(url: string = WS_URL): WebSocketClient {
         if (parsed.type === "joined") {
           const { roomCode, token } = parsed.payload as JoinedPayload;
           session = { roomCode, token };
-        } else if (parsed.type === "matchEnd") {
+          saveSession(session);
+        } else if (parsed.type === "matchEnd" || parsed.type === "rejoinFailed") {
           session = null;
+          saveSession(null);
         }
         emit("message", parsed);
       } catch {
