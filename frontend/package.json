@@ -2,6 +2,7 @@
   "name": "frontend",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "scripts": {
     "dev": "tsc -b ../types && vite",
     "build": "tsc -b && vite build",

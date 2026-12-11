@@ -122,7 +122,7 @@ export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gam
       {clock(playerColor)}
       {selected && <div>Selected: {selected}</div>}
       {text && <div role="status" style={{ fontWeight: "bold" }}>{text}</div>}
-      {error && <div role="alert" style={{ color: "crimson" }}>{error === "Invalid move" ? error : `Invalid move: ${error}`}</div>}
+      {error && <div role="alert" style={{ color: "crimson" }}>{error}</div>}
     </div>
   );
 }
