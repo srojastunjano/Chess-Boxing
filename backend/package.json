@@ -6,10 +6,11 @@
   "scripts": {
     "build": "tsc -b",
     "test": "tsc -b && tsc -p tests && node --import tsx --test \"tests/**/*.test.ts\"",
-    "dev": "tsx watch src/main.ts",
+    "dev": "tsc -b ../types && tsx watch src/main.ts",
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@chess-boxing/types": "*",
     "chess.js": "^1.4.0",
     "ws": "^8.18.0"
   },

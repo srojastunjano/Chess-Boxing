@@ -4,11 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "tsc -b ../types && vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@chess-boxing/types": "*",
     "@chrisoakman/chessboardjs": "^1.0.0",
     "excalibur": "^1.0.1",
     "jquery": "^4.1.0",

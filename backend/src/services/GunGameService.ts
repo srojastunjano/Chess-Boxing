@@ -1,9 +1,15 @@
 import type { Player } from "../../../types/index.js";
+import {
+  ARENA_HEIGHT,
+  ARENA_WIDTH,
+  PLAYER_RADIUS,
+  SAFE_ZONE,
+  coverHitDistance,
+  resolveMove,
+  type Vec2,
+} from "@chess-boxing/types/arena";
 
-export interface Vec2 {
-  x: number;
-  y: number;
-}
+export type { Vec2 };
 
 export interface PlayerGunState {
   position: Vec2;
@@ -29,11 +35,8 @@ export interface ShotContext {
   now?: number;
 }
 
-export const ARENA_WIDTH = 800;
-export const ARENA_HEIGHT = 600;
-export const SAFE_ZONE = 40;
-export const PLAYER_RADIUS = 16;
 export const MAX_SPEED = 300; // px/s
+const MAX_MOVE_DT_MS = 250; // idle time is not banked as movement budget
 export const MAX_WEAPON_TIER = 19; // knife
 export const MAX_REWIND_MS = 200;
 export const HISTORY_WINDOW_MS = 1000;
@@ -66,9 +69,9 @@ export function unbindPlayer(player: Player): void {
   bindings.delete(player.id);
 }
 
-/** Clamp a requested move to the arena and the max speed over dtMs. */
+/** Clamp a requested move to the max speed over dtMs (capped at MAX_MOVE_DT_MS), then to the arena and cover. */
 export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2 {
-  const maxDist = (MAX_SPEED * Math.max(0, dtMs)) / 1000;
+  const maxDist = (MAX_SPEED * Math.min(MAX_MOVE_DT_MS, Math.max(0, dtMs))) / 1000;
   let dx = requested.x - current.x;
   let dy = requested.y - current.y;
   const dist = Math.hypot(dx, dy);
@@ -77,10 +80,7 @@ export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2
     dx *= k;
     dy *= k;
   }
-  return {
-    x: Math.min(ARENA_WIDTH, Math.max(0, current.x + dx)),
-    y: Math.min(ARENA_HEIGHT, Math.max(0, current.y + dy)),
-  };
+  return resolveMove(current, { x: current.x + dx, y: current.y + dy }, PLAYER_RADIUS);
 }
 
 export function isInSafeZone(pos: Vec2): boolean {
@@ -122,9 +122,16 @@ export function rayHitsCircle(origin: Vec2, dir: Vec2, center: Vec2, radius: num
   return perp <= radius;
 }
 
+/** True if cover lies between the shooter and the target along the aim ray. */
+function coverBlocks(origin: Vec2, aim: Vec2, target: Vec2): boolean {
+  const len = Math.hypot(aim.x, aim.y);
+  const dist = Math.hypot(target.x - origin.x, target.y - origin.y);
+  return coverHitDistance(origin, { x: aim.x / len, y: aim.y / len }) < dist;
+}
+
 /**
  * Server-rewind hitscan. The target is rewound by its estimated latency
- * (clamped to MAX_REWIND_MS) and the ray is tested against that position.
+ * (clamped to MAX_REWIND_MS) and the ray is tested against that position; cover blocks it.
  */
 export function processShot(
   _shooter: Player,
@@ -137,7 +144,9 @@ export function processShot(
   const rewound =
     (ctx.history && positionAt(ctx.history, now - latency)) || { ...targetPos };
   const hit =
-    !isInSafeZone(rewound) && rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS);
+    !isInSafeZone(rewound) &&
+    rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS) &&
+    !coverBlocks(ctx.shooterPos, ctx.aim, rewound);
   return { hit, targetAtShotTime: rewound };
 }
 

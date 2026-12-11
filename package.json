@@ -6,11 +6,12 @@
   },
   "version": "0.1.0",
   "workspaces": [
+    "types",
     "backend",
     "frontend"
   ],
   "scripts": {
-    "dev": "concurrently -k -n backend,frontend \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev": "npm run build -w types && concurrently -k -n types,backend,frontend \"npm run watch -w types\" \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build --workspaces"
   },
   "devDependencies": {
