@@ -23,9 +23,10 @@ export function HomeScreen({ disabled, onJoin }: Props) {
         Room code{" "}
         <input
           value={code}
-          maxLength={ROOM_CODE_LENGTH}
           autoFocus
-          onChange={(e) => setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())}
+          onChange={(e) =>
+            setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, ROOM_CODE_LENGTH))
+          }
         />
       </label>
       <button type="submit" disabled={disabled || code.length !== ROOM_CODE_LENGTH}>

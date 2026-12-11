@@ -42,15 +42,15 @@ function isChessState(p: unknown): p is ChessStatePayload {
 
 function errorText(p: unknown): string {
   if (typeof p === "string") return p;
-  if (typeof p === "object" && p !== null && typeof (p as { message?: unknown }).message === "string") {
-    return (p as { message: string }).message;
-  }
+  const o = (p ?? {}) as { error?: unknown; message?: unknown };
+  if (typeof o.error === "string") return o.error;
+  if (typeof o.message === "string") return o.message;
   return "Invalid move";
 }
 
 /**
  * Tracks chess state from server messages ('chess_state' / 'state' with a ChessStatePayload,
- * 'move_rejected' / 'error' with a string or {message}) and sends moves as {type:'chessMove', payload:{from,to}}.
+ * 'move_rejected' with a string, {error} or {message}) and sends moves as {type:'chessMove', payload:{from,to}}.
  */
 export function useChessGame({ socket, roomCode }: UseChessGameArgs): UseChessGame {
   const { send, lastMessage } = socket;
@@ -80,11 +80,13 @@ export function useChessGame({ socket, roomCode }: UseChessGameArgs): UseChessGa
       setBlackTime(payload.blackTime);
       if (payload.status && STATUSES.includes(payload.status)) setStatus(payload.status);
       if (payload.playerColor === "w" || payload.playerColor === "b") setPlayerColor(payload.playerColor);
-      setError(null);
-    } else if (type === "move_rejected" || type === "error") {
+    } else if (type === "move_rejected") {
       setError(errorText(payload));
     }
   }, [lastMessage]);
+
+  // A rejected move's reason stays visible until the board changes (state arrives continuously).
+  useEffect(() => setError(null), [fen]);
 
   const makeMove = useCallback(
     (from: string, to: string) => {

@@ -46,7 +46,10 @@ export function App() {
       setScreen("victory");
     } else if (m.type === "rejoinFailed") {
       if (screen === "waiting") join(roomCode);
-      else resetToHome(null);
+      else {
+        resetToHome(null);
+        setServerError((m.payload as { message: string }).message);
+      }
     } else if (m.type === "error") {
       const p = m.payload as { message?: string } | string;
       setServerError(typeof p === "string" ? p : (p.message ?? "Server error"));
@@ -86,6 +89,7 @@ export function App() {
 
   const resetToHome = (code: string | null) => {
     setSuggestedCode(code);
+    setServerError(null);
     setMatchEnd(null);
     setGame(null);
     setRoomCode("");
