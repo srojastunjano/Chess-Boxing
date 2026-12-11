@@ -44,6 +44,9 @@ export function App() {
     } else if (m.type === "matchEnd") {
       setMatchEnd(m.payload as MatchEnd);
       setScreen("victory");
+    } else if (m.type === "rejoinFailed") {
+      if (screen === "waiting") join(roomCode);
+      else resetToHome(null);
     } else if (m.type === "error") {
       const p = m.payload as { message?: string } | string;
       setServerError(typeof p === "string" ? p : (p.message ?? "Server error"));
@@ -60,7 +63,7 @@ export function App() {
     return () => clearInterval(id);
   }, [phaseEndsAt]);
 
-  // Identity is not sent by the server yet: white = players[0] = p1, black = players[1] = p2.
+  // The server's `joined` identity is not used yet: white = players[0] = p1, black = players[1] = p2.
   const myIdx = chess.playerColor === "w" ? 0 : 1;
   const opponent = game?.players[1 - myIdx];
   const opponentChessTimeMs = chess.playerColor === "w" ? chess.blackTime : chess.whiteTime;
