@@ -36,6 +36,7 @@ export interface ShotContext {
 }
 
 export const MAX_SPEED = 300; // px/s
+const MAX_MOVE_DT_MS = 250; // idle time is not banked as movement budget
 export const MAX_WEAPON_TIER = 19; // knife
 export const MAX_REWIND_MS = 200;
 export const HISTORY_WINDOW_MS = 1000;
@@ -68,9 +69,9 @@ export function unbindPlayer(player: Player): void {
   bindings.delete(player.id);
 }
 
-/** Clamp a requested move to the max speed over dtMs, then to the arena and cover. */
+/** Clamp a requested move to the max speed over dtMs (capped at MAX_MOVE_DT_MS), then to the arena and cover. */
 export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2 {
-  const maxDist = (MAX_SPEED * Math.max(0, dtMs)) / 1000;
+  const maxDist = (MAX_SPEED * Math.min(MAX_MOVE_DT_MS, Math.max(0, dtMs))) / 1000;
   let dx = requested.x - current.x;
   let dy = requested.y - current.y;
   const dist = Math.hypot(dx, dy);

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Player } from "../../types/index.js";
 import {
+  MAX_SPEED,
   advanceWeapon,
   bindPlayer,
   initializeGame,
@@ -43,6 +44,11 @@ test("validateMove clamps speed and arena", () => {
   // walking into cover stops at its edge (cover at x 60..160, y 260..360)
   const w = validateMove({ x: 30, y: 300 }, { x: 200, y: 300 }, 1000);
   assert.ok(w.x <= 60 - 16 + 1e-9 && w.x > 20);
+});
+
+test("validateMove does not bank idle time as movement budget", () => {
+  const p = validateMove({ x: 100, y: 50 }, { x: 500, y: 50 }, 3_600_000);
+  assert.ok(Math.abs(p.x - (100 + MAX_SPEED * 0.25)) < 1e-9);
 });
 
 test("weapon advances, caps at knife, kills count", () => {
