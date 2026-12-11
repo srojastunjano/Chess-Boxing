@@ -19,8 +19,8 @@ export function validateMove(
     const chess = new Chess(fen);
     chess.move({ from, to, promotion: "q" });
     return { legal: true, newFen: chess.fen() };
-  } catch (e) {
-    return { legal: false, error: e instanceof Error ? e.message : String(e) };
+  } catch {
+    return { legal: false, error: "Illegal move" };
   }
 }
 
