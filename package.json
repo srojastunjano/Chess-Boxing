@@ -1,13 +1,16 @@
 {
   "name": "chess-boxing",
   "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
   "version": "0.1.0",
   "workspaces": [
     "backend",
     "frontend"
   ],
   "scripts": {
-    "dev": "concurrently -n backend,frontend \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev": "concurrently -k -n backend,frontend \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build --workspaces"
   },
   "devDependencies": {

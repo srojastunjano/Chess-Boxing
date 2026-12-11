@@ -1,6 +1,6 @@
 import type { JoinedPayload, JoinPayload, Message } from "../../../types/index";
 
-export const WS_URL = "ws://localhost:8080";
+export const WS_URL = `${globalThis.location?.protocol === "https:" ? "wss" : "ws"}://${globalThis.location?.hostname ?? "localhost"}:8080`;
 export const GRACE_PERIOD_MS = 30_000;
 const BASE_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 30_000;
