@@ -3,7 +3,7 @@
 ## Core Concepts
 
 **Chess-Boxing**
-The game: a 1v1 match alternating between rapid chess and a 2D side-view shooter. Players compete to win either game; whichever ends first (chess checkmate/timeout or gun game knife kill) wins the entire match.
+The game: a 1v1 match alternating between rapid chess and a top-down 2D shooter. Players compete to win either game; whichever ends first (chess checkmate/timeout or gun game knife kill) wins the entire match.
 
 **Match**
 A single complete game session between two players. Runs until one player wins chess or gun game. State is in-memory, session-based.
@@ -43,10 +43,16 @@ If a player runs out of time during a chess phase, they lose and the opponent wi
 ## Gun Game Mechanics
 
 **Gun Game**
-COD-style weapon progression mode. Players start with a pistol; each kill advances them to the next weapon. First to reach the knife weapon and score a kill wins.
+Chess-themed weapon ladder, climbing from pawn to king. Players start with the pistol (tier 1); each kill advances them one tier. First to reach the knife (king tier) and score a kill wins. See DESIGN.md for the full weapon table.
 
 **Weapon Progression**
-Sequential advancement through 16 weapons, one per chess piece: 8 pawns, 2 knights, 2 bishops, 2 rooks, queen, king. Starts with pistol (pawn), ends with knife (king). The player's skin matches the current piece. Persistent across gun phases.
+Sequential advancement through 16 tiers, one weapon each, mapped one-to-one to the chess pieces on a side: 8 pawns, 2 knights, 2 bishops, 2 rooks, queen, king. Starts with pistol (pawn), ends with knife (king). Persistent across gun phases and respawns.
+
+**Tier**
+A player's current step on the weapon ladder (1-16). Each tier has exactly one weapon and one chess piece. Tier changes only the weapon and skin, not other stats.
+
+**Piece Skin**
+A player's appearance in the gun phase, matching the chess piece of their current tier.
 
 **Kill Count**
 Number of kills accumulated during all gun game phases. Persists across phases.
@@ -54,20 +60,41 @@ Number of kills accumulated during all gun game phases. Persists across phases.
 **Knife Kill**
 Final win condition in gun game: reaching the knife weapon (final in progression) and scoring one kill ends the entire match.
 
+**HP**
+Player health, 100 at full. Reaching 0 HP kills the player.
+
+**Damage**
+HP subtracted by a single hit, set per weapon. The Knife is the exception: it kills instantly.
+
+**Projectile**
+A server-authoritative bullet with travel time, fired by every weapon except the Laser Gun (hitscan) and the Knife (melee). Subtracts its weapon's damage from whatever it hits (players or breakable cover).
+
 **Hitscan**
-Hit detection method: instant ray-cast from gun position in aimed direction, no projectile travel time. Used for server-side hit validation.
+Hit detection method: instant ray-cast from gun position in aimed direction, no projectile travel time. Used only by the Laser Gun.
 
 **Server-Rewind / Lag Compensation**
-Server receives gunshot, calculates network latency, rewinds opponent to their position at time of shot, validates hit against rewound position. Accounts for network lag in fair hit detection.
+Server receives a shot, calculates network latency, rewinds the opponent to their position at time of shot (max 200 ms), validates hit against rewound position. Applies to hitscan and to projectile hits.
 
-**2D Side-View Shooter**
-2D top-down or side-scrolling perspective (vs first-person). Built with Excalibur.js.
+**Boing Blaster**
+Tier 3 weapon and the only one whose projectiles bounce off walls.
+
+**Splash**
+Area damage around a projectile's impact point (e.g. Grenade Launcher, Bazooka).
+
+**Cover**
+Obstacles on the arena that block movement and shots: stone ruin walls (indestructible, together with the map edge) and breakable trees and rocks. Collision uses axis-aligned rectangles.
+
+**Cover HP**
+Health of breakable cover: trees 40, rocks 80. Each projectile subtracts its damage. Persists for the whole match across phase switches; broken cover stays broken.
+
+**Top-Down 2D Shooter**
+The gun phase perspective, in the style of battledudes.io: top-down view, WASD to move, mouse to aim, left click to fire, R to reload. Built with Excalibur.js.
 
 **Base**
-Spawn point and home zone for each player in gun game. Minimal design: simple rectangular area on opposite sides of the arena. Player respawns at base origin when killed.
+Spawn point and home zone for each player in gun game. Two bases at opposite corners of the arena (P1 bottom-left, P2 top-right), each with a corner safe zone. Player respawns at their base when killed.
 
 **Respawn**
-When killed during gun game, player instantly respawns at their base origin with current weapon and no invulnerability. Weapon tier and kill count persist across respawns.
+When killed (0 HP) during gun game, player respawns at their base with full HP (100) and no invulnerability. Weapon tier and kill count persist across respawns.
 
 ## Networking & State
 
@@ -75,7 +102,7 @@ When killed during gun game, player instantly respawns at their base origin with
 Persistent bidirectional connection between client and server. Used for all game communication: chess moves, gun game updates (60Hz), phase switches, state sync.
 
 **Server-Authoritative**
-Server validates all game actions and is the source of truth. Chess moves checked for legality; gunshots validated via server-side hit detection; phases controlled by server.
+Server validates all game actions and is the source of truth. Chess moves checked for legality; shots validated via server-side hit detection (hitscan or server-owned projectiles); phases controlled by server.
 
 **60Hz Tick**
 Gun game update frequency: 16 milliseconds per tick. Gun game state (player positions, kills, weapon tier) broadcast every 16ms.
@@ -98,7 +125,7 @@ Alphanumeric code (e.g., "ABC123") that identifies a match session. One player g
 Tracks: board position (FEN), move history, individual player time remaining, game outcome.
 
 **Gun Manager**
-Tracks: player position, weapon tier, kill count per player, game outcome.
+Tracks: player position, HP, weapon tier, kill count per player, projectiles, cover HP, game outcome.
 
 **Match Manager**
 Tracks: current phase (chess or gun), phase timer (3 min), overall match state, win condition, player status (active/disconnected).
