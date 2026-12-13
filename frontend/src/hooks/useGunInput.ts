@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GunMovePayload, Message } from "../../../types/index";
-import { P1_SPAWN, P2_SPAWN, type Vec2 } from "../game/arena";
+import { P1_SPAWN, P2_SPAWN, type Rect, type Vec2 } from "../game/arena";
 import {
   INPUT_HZ,
   MAX_SPEED,
@@ -21,6 +21,8 @@ export interface UseGunInputOptions {
   socket: GunInputSocket;
   playerColor: "p1" | "p2";
   arena: { width: number; height: number };
+  /** Cover that currently blocks movement (broken cover excluded); read on every prediction step. */
+  getCovers?: () => readonly Rect[];
 }
 
 export interface UseGunInput {
@@ -40,7 +42,7 @@ export interface UseGunInput {
 
 const TICK_MS = 1000 / INPUT_HZ;
 
-export function useGunInput({ socket, playerColor, arena }: UseGunInputOptions): UseGunInput {
+export function useGunInput({ socket, playerColor, arena, getCovers }: UseGunInputOptions): UseGunInput {
   const [keysPressed, setKeys] = useState<KeysPressed>(NO_KEYS);
   const [crosshair, setCrosshair] = useState<Vec2>({ x: arena.width / 2, y: arena.height / 2 });
   const keysRef = useRef<KeysPressed>(NO_KEYS);
@@ -48,6 +50,8 @@ export function useGunInput({ socket, playerColor, arena }: UseGunInputOptions):
   const positionRef = useRef<Vec2>({ ...(playerColor === "p1" ? P1_SPAWN : P2_SPAWN) });
   const sendRef = useRef(socket.send);
   sendRef.current = socket.send;
+  const getCoversRef = useRef(getCovers);
+  getCoversRef.current = getCovers;
 
   useEffect(() => {
     const setKey = (e: KeyboardEvent, down: boolean) => {
@@ -56,7 +60,10 @@ export function useGunInput({ socket, playerColor, arena }: UseGunInputOptions):
       keysRef.current = { ...keysRef.current, [key]: down };
       setKeys(keysRef.current);
     };
-    const onDown = (e: KeyboardEvent) => setKey(e, true);
+    const onDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "r" && !e.repeat) sendRef.current({ type: "reload", payload: {} });
+      setKey(e, true);
+    };
     const onUp = (e: KeyboardEvent) => setKey(e, false);
     const onBlur = () => {
       keysRef.current = NO_KEYS;
@@ -82,7 +89,7 @@ export function useGunInput({ socket, playerColor, arena }: UseGunInputOptions):
       last = now;
       const dir = directionFromKeys(keysRef.current);
       const moving = dir.x !== 0 || dir.y !== 0;
-      if (moving) positionRef.current = stepPosition(positionRef.current, dir, MAX_SPEED, dt);
+      if (moving) positionRef.current = stepPosition(positionRef.current, dir, MAX_SPEED, dt, getCoversRef.current?.());
       if (moving || wasMoving) {
         const payload: GunMovePayload = {
           direction: dir,

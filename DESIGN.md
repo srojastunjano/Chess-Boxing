@@ -127,7 +127,7 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 - Projectile speeds, fire rates, magazine sizes, reload times, splash radii, knife reach and facing angle.
 - Exact map art and zones (forest, ruins, plains).
 - Assumption pending user confirmation: an empty magazine reloads automatically (in addition to R).
-- Assumptions pending user confirmation: splash never damages the shooter; trees/rocks absorb Boing Blaster shots instead of bouncing them; each Burst Rifle round uses one round of ammo.
+- Assumptions pending user confirmation: splash never damages the shooter; trees/rocks absorb Boing Blaster shots instead of bouncing them; each Burst Rifle round uses one round of ammo; a bounced Boing Blaster shot never damages its own shooter.
 
 ## 10. Decision log
 

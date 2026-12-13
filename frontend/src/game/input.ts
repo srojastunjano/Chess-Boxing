@@ -1,4 +1,4 @@
-import { resolveMove } from "@chess-boxing/types/arena";
+import { COVERS, resolveMove, type Rect } from "@chess-boxing/types/arena";
 import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_RADIUS, type Vec2 } from "./arena";
 
 export const MAX_SPEED = 300; // px/s, mirrors backend GunGameService
@@ -22,11 +22,20 @@ export function directionFromKeys(keys: KeysPressed): Vec2 {
   return len === 0 ? { x: 0, y: 0 } : { x: x / len, y: y / len };
 }
 
-/** Advance a position by direction at speed (clamped to MAX_SPEED) over dtMs, inside the arena and around cover. */
-export function stepPosition(pos: Vec2, dir: Vec2, speed: number, dtMs: number): Vec2 {
+/**
+ * Advance a position by direction at speed (clamped to MAX_SPEED) over dtMs, inside the arena and around
+ * `covers` (pass only the intact cover: broken cover no longer blocks).
+ */
+export function stepPosition(
+  pos: Vec2,
+  dir: Vec2,
+  speed: number,
+  dtMs: number,
+  covers: readonly Rect[] = COVERS,
+): Vec2 {
   const s = Math.min(MAX_SPEED, Math.max(0, speed));
   const d = (s * dtMs) / 1000;
-  return resolveMove(pos, { x: pos.x + dir.x * d, y: pos.y + dir.y * d }, PLAYER_RADIUS);
+  return resolveMove(pos, { x: pos.x + dir.x * d, y: pos.y + dir.y * d }, PLAYER_RADIUS, covers);
 }
 
 /** Normalized aim vector from a position to a target (zero if identical). */
