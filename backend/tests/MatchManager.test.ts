@@ -129,12 +129,14 @@ function setupShot(m: MatchManager, clock: { advance: (n: number) => number }) {
   m.gun!.getState("a")!.position = { x: 200, y: 250 };
   m.handleGunMove("b", { x: 400, y: 250 });
   m.handleGunMove("a", { x: 200, y: 250 });
+  m.gun!.getState("b")!.hp = 10; // one pistol hit kills
 }
 
 test("win: knife kill", () => {
   const { m, a, clock, ends } = setup();
   setupShot(m, clock);
   a.weaponTier = MAX_WEAPON_TIER;
+  m.gun!.getState("b")!.position = { x: 230, y: 250 }; // within knife reach
   assert.equal(m.handleGunShot("a", { x: 1, y: 0 }, 0), true);
   assert.equal(ends.length, 1);
   assert.equal(ends[0]!.reason, "knife");

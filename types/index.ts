@@ -18,6 +18,7 @@ export interface GunPlayerState {
   weaponTier: number;
   killCount: number;
   alive: boolean;
+  hp: number;
 }
 
 export interface GameState {

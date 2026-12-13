@@ -1,6 +1,7 @@
 import { WebSocket, WebSocketServer } from "ws";
 import type { ChessMovePayload, GameState, GunMovePayload, Message, StatePayload, Vec2 } from "../../types/index.js";
 import { MAX_REWIND_MS } from "./services/GunGameService.js";
+import { PLAYER_MAX_HP } from "@chess-boxing/types/weapons";
 import { TICK_MS } from "./managers/GunManager.js";
 import {
   MatchManager,
@@ -45,6 +46,7 @@ function buildState(room: Room, match: MatchManager, me: RoomPlayer): StatePaylo
       weaponTier: g?.weaponTier ?? 0,
       killCount: g?.killCount ?? 0,
       alive: g?.alive ?? true,
+      hp: g?.hp ?? PLAYER_MAX_HP,
     };
   };
   const game: GameState = {

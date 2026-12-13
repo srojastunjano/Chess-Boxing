@@ -6,10 +6,17 @@ import {
   SAFE_ZONE,
   coverHitDistance,
   resolveMove,
+  segmentBlocked,
+  type Rect,
   type Vec2,
 } from "@chess-boxing/types/arena";
 
-import { MAX_WEAPON_TIER, WEAPONS } from "@chess-boxing/types/weapons";
+import {
+  KNIFE_FACING_HALF_ANGLE_RAD,
+  MAX_WEAPON_TIER,
+  PLAYER_MAX_HP,
+  WEAPONS,
+} from "@chess-boxing/types/weapons";
 
 export type { Vec2 };
 export { MAX_WEAPON_TIER, WEAPONS };
@@ -20,6 +27,7 @@ export interface PlayerGunState {
   weaponTier: number;
   killCount: number;
   alive: boolean;
+  hp: number;
 }
 
 /** A timestamped position, used for server-rewind lag compensation. */
@@ -59,6 +67,7 @@ export function initializeGame(
     weaponTier: 0,
     killCount: 0,
     alive: true,
+    hp: PLAYER_MAX_HP,
   });
   return { p1: fresh(p1BasePos), p2: fresh(p2BasePos) };
 }
@@ -153,12 +162,41 @@ export function processShot(
   return { hit, targetAtShotTime: rewound };
 }
 
-/** Return the player to their base; weapon tier and kills persist. */
+/** Subtract damage from the player's HP (clamped at 0). Returns true if this hit killed them. */
+export function applyDamage(state: PlayerGunState, damage: number): boolean {
+  state.hp = Math.max(0, state.hp - damage);
+  return state.hp === 0;
+}
+
+/**
+ * Melee test: the target's center is within knife reach (plus player radius), within the facing
+ * half-angle of the aim direction, outside a safe zone, and not behind cover.
+ */
+export function knifeHits(
+  attackerPos: Vec2,
+  aim: Vec2,
+  targetPos: Vec2,
+  covers?: readonly Rect[],
+): boolean {
+  const dx = targetPos.x - attackerPos.x;
+  const dy = targetPos.y - attackerPos.y;
+  const dist = Math.hypot(dx, dy);
+  const aimLen = Math.hypot(aim.x, aim.y);
+  if (aimLen === 0 || dist > WEAPONS[MAX_WEAPON_TIER]!.range + PLAYER_RADIUS) return false;
+  if (dist > 0) {
+    const cos = (aim.x * dx + aim.y * dy) / (aimLen * dist);
+    if (Math.acos(Math.min(1, Math.max(-1, cos))) > KNIFE_FACING_HALF_ANGLE_RAD) return false;
+  }
+  return !isInSafeZone(targetPos) && !segmentBlocked(attackerPos, targetPos, covers);
+}
+
+/** Return the player to their base with full HP; weapon tier and kills persist. */
 export function respawnPlayer(player: Player): void {
   const b = bindings.get(player.id);
   if (!b) return;
   b.state.position = { ...b.base };
   b.state.alive = true;
+  b.state.hp = PLAYER_MAX_HP;
 }
 
 /** On kill: +1 kill, next weapon (capped at knife). Winning is decided by isKnifeKill beforehand. */

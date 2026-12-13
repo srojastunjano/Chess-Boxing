@@ -3,10 +3,13 @@ import type { Player } from "../../../types/index.js";
 import { P1_SPAWN, P2_SPAWN } from "@chess-boxing/types/arena";
 import {
   HISTORY_WINDOW_MS,
+  WEAPONS,
   advanceWeapon,
+  applyDamage,
   bindPlayer,
   initializeGame,
   isKnifeKill,
+  knifeHits,
   processShot,
   respawnPlayer,
   unbindPlayer,
@@ -16,7 +19,7 @@ import {
   type Vec2,
 } from "../services/GunGameService.js";
 
-export type GunEvent = "shot" | "kill" | "respawn" | "state";
+export type GunEvent = "shot" | "hit" | "kill" | "respawn" | "state";
 export type GunListeners = Partial<Record<GunEvent, (...args: unknown[]) => void>>;
 
 export const TICK_MS = 16; // ~60Hz
@@ -25,6 +28,13 @@ export interface ShotEvent {
   shooterId: string;
   aim: Vec2;
   origin: Vec2;
+}
+/** A hit that damaged but did not kill; `hp` is the victim's remaining HP. */
+export interface HitEvent {
+  shooterId: string;
+  victimId: string;
+  damage: number;
+  hp: number;
 }
 export interface KillEvent {
   killerId: string;
@@ -102,7 +112,7 @@ export class GunManager extends EventEmitter {
     return pos;
   }
 
-  /** Resolve a hitscan shot with server-rewind lag compensation. */
+  /** Resolve a shot: melee for the knife, else hitscan with server-rewind lag compensation. Returns true on a hit. */
   handleShot(
     shooterId: string,
     aim: Vec2,
@@ -118,13 +128,27 @@ export class GunManager extends EventEmitter {
     const origin = { ...shooter.state.position };
     this.emit("shot", { shooterId, aim, origin } satisfies ShotEvent);
 
-    const { hit } = processShot(shooter.player, targetLatencyMs, target.state.position, {
-      shooterPos: origin,
-      aim,
-      history: target.history,
-      now,
-    });
+    const weapon = WEAPONS[shooter.player.weaponTier]!;
+    const hit =
+      weapon.kind === "melee"
+        ? knifeHits(origin, aim, target.state.position)
+        : processShot(shooter.player, targetLatencyMs, target.state.position, {
+            shooterPos: origin,
+            aim,
+            history: target.history,
+            now,
+          }).hit;
     if (!hit) return false;
+
+    if (!applyDamage(target.state, weapon.damage)) {
+      this.emit("hit", {
+        shooterId,
+        victimId: target.player.id,
+        damage: weapon.damage,
+        hp: target.state.hp,
+      } satisfies HitEvent);
+      return true;
+    }
 
     const win = isKnifeKill(shooter.player);
     const weaponTier = shooter.player.weaponTier;

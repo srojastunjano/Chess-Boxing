@@ -19,7 +19,7 @@ const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 
 
 test("initializeGame returns fresh states at bases", () => {
   const { p1, p2 } = initializeGame({ x: 20, y: 20 }, { x: 780, y: 580 });
-  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true });
+  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true, hp: 100 });
   assert.deepEqual(p2.position, { x: 780, y: 580 });
 });
 
@@ -88,9 +88,11 @@ test("respawn returns to base keeping tier and kills", () => {
   bindPlayer(p, p1, { x: 20, y: 20 });
   p1.position = { x: 300, y: 300 };
   p1.alive = false;
+  p1.hp = 0;
   respawnPlayer(p);
   assert.deepEqual(p1.position, { x: 20, y: 20 });
   assert.equal(p1.alive, true);
+  assert.equal(p1.hp, 100);
   assert.equal(p.weaponTier, 5);
   assert.equal(p.kills, 5);
 });
@@ -118,6 +120,7 @@ test("GunManager emits shot, kill, respawn, state; knife kill wins", () => {
   const a = mk("a");
   const b = mk("b");
   m.setPlayers(a, b, { x: 200, y: 250 }, { x: 400, y: 250 }, 0);
+  m.getState("b")!.hp = 10; // one pistol hit kills
   const events: string[] = [];
   let win: boolean | undefined;
   for (const e of ["shot", "kill", "respawn", "state"]) m.on(e, (ev: unknown) => {
@@ -129,10 +132,11 @@ test("GunManager emits shot, kill, respawn, state; knife kill wins", () => {
   assert.equal(a.weaponTier, 1);
   assert.equal(a.kills, 1);
   assert.deepEqual(m.getState("b")?.position, { x: 400, y: 250 });
+  assert.equal(m.getState("b")?.hp, 100);
   m.tick(20);
   assert.equal(events.at(-1), "state");
   // knife win
-  m.setPlayers(a, b, { x: 200, y: 250 }, { x: 400, y: 250 }, 0);
+  m.setPlayers(a, b, { x: 200, y: 250 }, { x: 230, y: 250 }, 0);
   a.weaponTier = MAX_WEAPON_TIER;
   m.handleShot("a", { x: 1, y: 0 }, 0, 10);
   assert.equal(win, true);
