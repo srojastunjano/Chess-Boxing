@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import type { Player } from "../../types/index.js";
 import {
   MAX_SPEED,
+  MAX_WEAPON_TIER,
+  WEAPONS,
   advanceWeapon,
   bindPlayer,
   initializeGame,
@@ -59,10 +61,23 @@ test("weapon advances, caps at knife, kills count", () => {
   assert.equal(p.weaponTier, 1);
   assert.equal(p1.weaponTier, 1);
   assert.equal(p1.killCount, 1);
-  p.weaponTier = 19;
+  p.weaponTier = MAX_WEAPON_TIER;
   advanceWeapon(p);
-  assert.equal(p.weaponTier, 19);
+  assert.equal(p.weaponTier, MAX_WEAPON_TIER);
   assert.equal(p.kills, 2);
+});
+
+test("ladder is 16 weapons over the chess pieces, ending in the king's knife", () => {
+  assert.equal(WEAPONS.length, 16);
+  assert.equal(MAX_WEAPON_TIER, 15);
+  const count = (piece: string) => WEAPONS.filter((w) => w.piece === piece).length;
+  assert.deepEqual(
+    ["pawn", "knight", "bishop", "rook", "queen", "king"].map(count),
+    [8, 2, 2, 2, 1, 1],
+  );
+  assert.equal(WEAPONS[0]!.name, "Pistol");
+  assert.equal(WEAPONS[MAX_WEAPON_TIER]!.name, "Knife");
+  assert.equal(new Set(WEAPONS.map((w) => w.name)).size, 16);
 });
 
 test("respawn returns to base keeping tier and kills", () => {
@@ -118,7 +133,7 @@ test("GunManager emits shot, kill, respawn, state; knife kill wins", () => {
   assert.equal(events.at(-1), "state");
   // knife win
   m.setPlayers(a, b, { x: 200, y: 340 }, { x: 400, y: 340 }, 0);
-  a.weaponTier = 19;
+  a.weaponTier = MAX_WEAPON_TIER;
   m.handleShot("a", { x: 1, y: 0 }, 0, 10);
   assert.equal(win, true);
 });

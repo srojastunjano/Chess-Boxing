@@ -9,7 +9,11 @@ import {
   type Vec2,
 } from "@chess-boxing/types/arena";
 
+import { MAX_WEAPON_TIER, WEAPONS } from "@chess-boxing/types/weapons";
+
 export type { Vec2 };
+export { MAX_WEAPON_TIER, WEAPONS };
+export type { Piece, Weapon } from "@chess-boxing/types/weapons";
 
 export interface PlayerGunState {
   position: Vec2;
@@ -37,7 +41,6 @@ export interface ShotContext {
 
 export const MAX_SPEED = 300; // px/s
 const MAX_MOVE_DT_MS = 250; // idle time is not banked as movement budget
-export const MAX_WEAPON_TIER = 19; // knife
 export const MAX_REWIND_MS = 200;
 export const HISTORY_WINDOW_MS = 1000;
 

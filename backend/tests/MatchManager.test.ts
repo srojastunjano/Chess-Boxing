@@ -8,6 +8,7 @@ import {
   type MatchEndEvent,
   type PhaseChangeEvent,
 } from "../src/managers/MatchManager.js";
+import { MAX_WEAPON_TIER } from "../src/services/GunGameService.js";
 
 const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 0 });
 
@@ -133,7 +134,7 @@ function setupShot(m: MatchManager, clock: { advance: (n: number) => number }) {
 test("win: knife kill", () => {
   const { m, a, clock, ends } = setup();
   setupShot(m, clock);
-  a.weaponTier = 19;
+  a.weaponTier = MAX_WEAPON_TIER;
   assert.equal(m.handleGunShot("a", { x: 1, y: 0 }, 0), true);
   assert.equal(ends.length, 1);
   assert.equal(ends[0]!.reason, "knife");

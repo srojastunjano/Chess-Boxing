@@ -46,7 +46,7 @@ If a player runs out of time during a chess phase, they lose and the opponent wi
 COD-style weapon progression mode. Players start with a pistol; each kill advances them to the next weapon. First to reach the knife weapon and score a kill wins.
 
 **Weapon Progression**
-Sequential advancement through ~20 weapons. Starts with pistol, progresses through SMGs, Assault Rifles, LMGs, Shotguns, Sniper Rifles, ending with knife. Persistent across gun phases.
+Sequential advancement through 16 weapons, one per chess piece: 8 pawns, 2 knights, 2 bishops, 2 rooks, queen, king. Starts with pistol (pawn), ends with knife (king). The player's skin matches the current piece. Persistent across gun phases.
 
 **Kill Count**
 Number of kills accumulated during all gun game phases. Persists across phases.

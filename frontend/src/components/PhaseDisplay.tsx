@@ -6,7 +6,7 @@ export interface PhaseDisplayProps {
   timeRemaining: number;
   /** Opponent's remaining chess time in ms (shown during chess phase). */
   opponentChessTimeMs: number;
-  /** Opponent's weapon tier 0-19 (shown during gun phase). */
+  /** Opponent's weapon tier 0-15(shown during gun phase). */
   opponentWeaponTier: number;
   opponentKills: number;
 }
