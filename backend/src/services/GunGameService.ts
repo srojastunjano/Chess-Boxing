@@ -2,11 +2,13 @@ import type { Player } from "../../../types/index.js";
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
+  COVERS,
   PLAYER_RADIUS,
   SAFE_ZONE,
-  coverHitDistance,
+  firstCoverHit,
   resolveMove,
   segmentBlocked,
+  type Cover,
   type Rect,
   type Vec2,
 } from "@chess-boxing/types/arena";
@@ -82,7 +84,12 @@ export function unbindPlayer(player: Player): void {
 }
 
 /** Clamp a requested move to the max speed over dtMs (capped at MAX_MOVE_DT_MS), then to the arena and cover. */
-export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2 {
+export function validateMove(
+  current: Vec2,
+  requested: Vec2,
+  dtMs: number,
+  covers: readonly Rect[] = COVERS,
+): Vec2 {
   const maxDist = (MAX_SPEED * Math.min(MAX_MOVE_DT_MS, Math.max(0, dtMs))) / 1000;
   let dx = requested.x - current.x;
   let dy = requested.y - current.y;
@@ -92,7 +99,7 @@ export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2
     dx *= k;
     dy *= k;
   }
-  return resolveMove(current, { x: current.x + dx, y: current.y + dy }, PLAYER_RADIUS);
+  return resolveMove(current, { x: current.x + dx, y: current.y + dy }, PLAYER_RADIUS, covers);
 }
 
 export function isInSafeZone(pos: Vec2): boolean {
@@ -134,32 +141,33 @@ export function rayHitsCircle(origin: Vec2, dir: Vec2, center: Vec2, radius: num
   return perp <= radius;
 }
 
-/** True if cover lies between the shooter and the target along the aim ray. */
-function coverBlocks(origin: Vec2, aim: Vec2, target: Vec2): boolean {
-  const len = Math.hypot(aim.x, aim.y);
-  const dist = Math.hypot(target.x - origin.x, target.y - origin.y);
-  return coverHitDistance(origin, { x: aim.x / len, y: aim.y / len }) < dist;
-}
-
 /**
  * Server-rewind hitscan. The target is rewound by its estimated latency
  * (clamped to MAX_REWIND_MS) and the ray is tested against that position; cover blocks it.
+ * `coverHit` is the first cover on the ray that stopped the shot or was struck by a miss
+ * (within the shooter's weapon range); it is undefined when the shot hits the target.
  */
 export function processShot(
-  _shooter: Player,
+  shooter: Player,
   targetLatency: number,
   targetPos: Vec2,
   ctx: ShotContext,
-): { hit: boolean; targetAtShotTime?: Vec2 } {
+  covers: readonly Cover[] = COVERS,
+): { hit: boolean; targetAtShotTime?: Vec2; coverHit?: Cover } {
   const now = ctx.now ?? Date.now();
   const latency = Math.min(MAX_REWIND_MS, Math.max(0, targetLatency));
   const rewound =
     (ctx.history && positionAt(ctx.history, now - latency)) || { ...targetPos };
-  const hit =
-    !isInSafeZone(rewound) &&
-    rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS) &&
-    !coverBlocks(ctx.shooterPos, ctx.aim, rewound);
-  return { hit, targetAtShotTime: rewound };
+  const len = Math.hypot(ctx.aim.x, ctx.aim.y);
+  if (len === 0) return { hit: false, targetAtShotTime: rewound };
+  const dir = { x: ctx.aim.x / len, y: ctx.aim.y / len };
+  const first = firstCoverHit(ctx.shooterPos, dir, covers);
+  const targetDist = Math.hypot(rewound.x - ctx.shooterPos.x, rewound.y - ctx.shooterPos.y);
+  const aimedAtTarget =
+    !isInSafeZone(rewound) && rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS);
+  if (aimedAtTarget && !(first && first.t < targetDist)) return { hit: true, targetAtShotTime: rewound };
+  const coverHit = first && first.t <= WEAPONS[shooter.weaponTier]!.range ? first.cover : undefined;
+  return { hit: false, targetAtShotTime: rewound, coverHit };
 }
 
 /** Subtract damage from the player's HP (clamped at 0). Returns true if this hit killed them. */

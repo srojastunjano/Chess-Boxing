@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Player } from "../../../types/index.js";
-import { P1_SPAWN, P2_SPAWN } from "@chess-boxing/types/arena";
+import { COVERS, COVER_MAX_HP, P1_SPAWN, P2_SPAWN, type Cover } from "@chess-boxing/types/arena";
 import {
   HISTORY_WINDOW_MS,
   WEAPONS,
@@ -19,7 +19,7 @@ import {
   type Vec2,
 } from "../services/GunGameService.js";
 
-export type GunEvent = "shot" | "hit" | "kill" | "respawn" | "state";
+export type GunEvent = "shot" | "hit" | "coverHit" | "kill" | "respawn" | "state";
 export type GunListeners = Partial<Record<GunEvent, (...args: unknown[]) => void>>;
 
 export const TICK_MS = 16; // ~60Hz
@@ -36,6 +36,12 @@ export interface HitEvent {
   damage: number;
   hp: number;
 }
+/** A shot struck breakable cover; `hp` is its remaining HP and `broken` is true once it reaches 0. */
+export interface CoverHitEvent {
+  coverId: number;
+  hp: number;
+  broken: boolean;
+}
 export interface KillEvent {
   killerId: string;
   victimId: string;
@@ -49,6 +55,8 @@ export interface RespawnEvent {
 }
 export interface GunSnapshot {
   players: Record<string, PlayerGunState>;
+  /** Current HP of each breakable cover, by cover id. */
+  covers: Record<number, number>;
 }
 
 interface Entry {
@@ -63,9 +71,14 @@ export class GunManager extends EventEmitter {
   private timer: NodeJS.Timeout | null = null;
   private entries = new Map<string, Entry>();
   private ended = false;
+  /** HP of breakable cover for the whole match; never reset by setPlayers, phases or respawns. */
+  private coverHp = new Map<number, number>();
 
   constructor(listeners: GunListeners = {}) {
     super();
+    for (const c of COVERS) {
+      if (c.kind !== "wall") this.coverHp.set(c.id, COVER_MAX_HP[c.kind]);
+    }
     for (const [event, fn] of Object.entries(listeners)) {
       if (fn) this.on(event, fn);
     }
@@ -97,6 +110,16 @@ export class GunManager extends EventEmitter {
     }
   }
 
+  /** Walls plus breakable cover that still has HP; broken cover no longer blocks anything. */
+  intactCovers(): readonly Cover[] {
+    return COVERS.filter((c) => (this.coverHp.get(c.id) ?? 1) > 0);
+  }
+
+  /** Current HP by cover id, for breakable cover only. */
+  coverState(): Record<number, number> {
+    return Object.fromEntries(this.coverHp);
+  }
+
   getState(id: string): PlayerGunState | undefined {
     return this.entries.get(id)?.state;
   }
@@ -105,7 +128,7 @@ export class GunManager extends EventEmitter {
   handleMove(id: string, requested: Vec2, now: number = Date.now()): Vec2 | undefined {
     const e = this.entries.get(id);
     if (!e || !e.state.alive || this.ended) return undefined;
-    const pos = validateMove(e.state.position, requested, now - e.lastMoveAt);
+    const pos = validateMove(e.state.position, requested, now - e.lastMoveAt, this.intactCovers());
     e.state.position = pos;
     e.lastMoveAt = now;
     this.record(e, now);
@@ -129,15 +152,21 @@ export class GunManager extends EventEmitter {
     this.emit("shot", { shooterId, aim, origin } satisfies ShotEvent);
 
     const weapon = WEAPONS[shooter.player.weaponTier]!;
-    const hit =
-      weapon.kind === "melee"
-        ? knifeHits(origin, aim, target.state.position)
-        : processShot(shooter.player, targetLatencyMs, target.state.position, {
-            shooterPos: origin,
-            aim,
-            history: target.history,
-            now,
-          }).hit;
+    const covers = this.intactCovers();
+    let hit: boolean;
+    if (weapon.kind === "melee") {
+      hit = knifeHits(origin, aim, target.state.position, covers);
+    } else {
+      const shot = processShot(
+        shooter.player,
+        targetLatencyMs,
+        target.state.position,
+        { shooterPos: origin, aim, history: target.history, now },
+        covers,
+      );
+      hit = shot.hit;
+      if (shot.coverHit) this.damageCover(shot.coverHit, weapon.damage);
+    }
     if (!hit) return false;
 
     if (!applyDamage(target.state, weapon.damage)) {
@@ -193,7 +222,15 @@ export class GunManager extends EventEmitter {
       this.record(e, now);
       players[id] = { ...e.state, position: { ...e.state.position } };
     }
-    this.emit("state", { players } satisfies GunSnapshot);
+    this.emit("state", { players, covers: this.coverState() } satisfies GunSnapshot);
+  }
+
+  private damageCover(cover: Cover, damage: number): void {
+    const hp = this.coverHp.get(cover.id);
+    if (hp === undefined) return; // walls are indestructible
+    const next = Math.max(0, hp - damage);
+    this.coverHp.set(cover.id, next);
+    this.emit("coverHit", { coverId: cover.id, hp: next, broken: next === 0 } satisfies CoverHitEvent);
   }
 
   private record(e: Entry, now: number): void {

@@ -27,6 +27,8 @@ export interface GameState {
   players: [Player, Player];
   fen: string;
   gunState: { p1: GunPlayerState; p2: GunPlayerState };
+  /** Current HP of each breakable cover by cover id (persists for the whole match). */
+  coverHp: Record<number, number>;
 }
 
 /** Server -> client 'state' payload. whiteTime/blackTime are chess clocks in ms. */
