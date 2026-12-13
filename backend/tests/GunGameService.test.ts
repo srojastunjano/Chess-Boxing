@@ -19,7 +19,7 @@ const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 
 
 test("initializeGame returns fresh states at bases", () => {
   const { p1, p2 } = initializeGame({ x: 20, y: 20 }, { x: 780, y: 580 });
-  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true, hp: 100 });
+  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true, hp: 100, ammo: 12, reloading: false });
   assert.deepEqual(p2.position, { x: 780, y: 580 });
 });
 

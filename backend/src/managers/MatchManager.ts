@@ -150,6 +150,11 @@ export class MatchManager extends EventEmitter {
     return hit;
   }
 
+  handleGunReload(playerId: string): void {
+    if (!this.gun || this.phase !== "gun" || this.ended) return;
+    this.gun.handleReload(playerId, this.now());
+  }
+
   /** Start the 30s grace period for a disconnected player. */
   handleDisconnect(playerId: string): void {
     if (!this.players || this.ended || this.disconnects.has(playerId)) return;

@@ -46,14 +46,14 @@ test("shot at a tree damages it, is blocked, and does not hurt the player", () =
 
 test("tree breaks after enough shots; then shots reach the player and movement passes through", () => {
   const { m, events } = setup();
-  for (let i = 0; i < 4; i++) assert.equal(m.handleShot("a", EAST, 0, 10 + i), false);
+  for (let i = 0; i < 4; i++) assert.equal(m.handleShot("a", EAST, 0, 10 + i * 2000), false);
   assert.equal(m.coverState()[TREE.id], 0);
   assert.deepEqual(events.at(-1), { coverId: TREE.id, hp: 0, broken: true });
   assert.equal(events.length, 4);
   assert.equal(m.intactCovers().some((c) => c.id === TREE.id), false);
   assert.equal(m.getState("b")!.hp, 100);
 
-  assert.equal(m.handleShot("a", EAST, 0, 20), true);
+  assert.equal(m.handleShot("a", EAST, 0, 20_000), true);
   assert.equal(m.getState("b")!.hp, 90);
   assert.equal(events.length, 4); // no further cover events
 
@@ -89,7 +89,7 @@ test("cover beyond weapon range is not damaged", () => {
 
 test("walls never take damage and always block", () => {
   const { m, events } = setup(0, { x: 440, y: 136 }, { x: 760, y: 136 });
-  for (let i = 0; i < 20; i++) assert.equal(m.handleShot("a", EAST, 0, 10 + i), false);
+  for (let i = 0; i < 20; i++) assert.equal(m.handleShot("a", EAST, 0, 10 + i * 2000), false);
   assert.equal(m.getState("b")!.hp, 100);
   assert.equal(events.length, 0);
   assert.equal(m.coverState()[WALL.id], undefined);
@@ -112,7 +112,7 @@ test("cover HP persists across a respawn", () => {
   m.getState("b")!.position = { x: 400, y: 250 };
   m.getState("b")!.hp = 10;
   m.tick(15); // record the teleported positions for rewind
-  assert.equal(m.handleShot("a", EAST, 0, 20), true); // kill + respawn
+  assert.equal(m.handleShot("a", EAST, 0, 2000), true); // kill + respawn
   assert.equal(m.getState("b")!.hp, 100);
   assert.equal(m.coverState()[TREE.id], 30);
 });
@@ -141,7 +141,10 @@ test("cover HP persists across chess and gun phase switches", () => {
   toNextPhase();
   assert.equal(m.phase, "gun");
   assert.equal(gun.coverState()[TREE.id], 30);
-  for (let i = 0; i < 3; i++) m.handleGunShot("a", EAST, 0);
+  for (let i = 0; i < 3; i++) {
+    t += 1000;
+    m.handleGunShot("a", EAST, 0);
+  }
   assert.equal(gun.coverState()[TREE.id], 0);
 
   toNextPhase();

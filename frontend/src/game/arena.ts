@@ -20,6 +20,8 @@ export interface PlayerGunState {
   killCount: number;
   alive: boolean;
   hp: number;
+  ammo: number;
+  reloading: boolean;
 }
 
 export const BG_COLOR = Color.fromHex("#9aa0a6");

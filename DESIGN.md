@@ -58,6 +58,13 @@ Unchanged by the gun-game redesign.
 - At 0 HP the player dies and respawns at their base with full HP, keeping tier and kills.
 - Knife: instant kill. Requires melee range and facing the target.
 
+### Firing and reloading
+
+- Fire rate, magazine size and reload time are per weapon (`types/weapons.ts`) and enforced by the server. Shots that come faster than the weapon's fire interval, during a reload, or with an empty magazine are ignored.
+- Each accepted shot uses one round. Pressing R starts a reload, unless the magazine is already full or a reload is under way. The knife has no magazine and never reloads.
+- An empty magazine reloads automatically (see section 9).
+- Moving up a tier gives the new weapon a full magazine and cancels any reload. Respawning gives a full magazine too.
+
 ## 5. Weapons
 
 Tone: cartoonish/comical, inspired by bouncing/ricochet 2D shooters (e.g. Ricochet Rodeo, Militia).
@@ -111,6 +118,7 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 
 - Projectile speeds, fire rates, magazine sizes, reload times, splash radii, knife reach and facing angle.
 - Exact map art and zones (forest, ruins, plains).
+- Assumption pending user confirmation: an empty magazine reloads automatically (in addition to R).
 
 ## 10. Decision log
 
@@ -126,3 +134,4 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 | 2026-12-13 | Map is 1600x800, fully visible and scaled to fit, 180-degree symmetric, bases at opposite corners (P1 bottom-left, P2 top-right). |
 | 2026-12-13 | Cover: indestructible stone ruins and map edge; breakable trees (40 HP) and rocks (80 HP); damage persists and broken cover stays broken for the whole match. |
 | 2026-12-13 | PRs are small and atomic; the user reviews and merges all of them. |
+| 2026-12-13 | Fire rate, magazine and reload time are per weapon and server-enforced; R reloads; tier advance and respawn give a full magazine; an empty magazine auto-reloads (assumption pending user confirmation). |

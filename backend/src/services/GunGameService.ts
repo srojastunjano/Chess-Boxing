@@ -30,6 +30,9 @@ export interface PlayerGunState {
   killCount: number;
   alive: boolean;
   hp: number;
+  /** Rounds left in the current weapon's magazine. */
+  ammo: number;
+  reloading: boolean;
 }
 
 /** A timestamped position, used for server-rewind lag compensation. */
@@ -70,6 +73,8 @@ export function initializeGame(
     killCount: 0,
     alive: true,
     hp: PLAYER_MAX_HP,
+    ammo: WEAPONS[0]!.magazine,
+    reloading: false,
   });
   return { p1: fresh(p1BasePos), p2: fresh(p2BasePos) };
 }

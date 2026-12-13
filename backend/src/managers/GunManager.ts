@@ -19,7 +19,7 @@ import {
   type Vec2,
 } from "../services/GunGameService.js";
 
-export type GunEvent = "shot" | "hit" | "coverHit" | "kill" | "respawn" | "state";
+export type GunEvent = "shot" | "hit" | "coverHit" | "kill" | "respawn" | "reload" | "state";
 export type GunListeners = Partial<Record<GunEvent, (...args: unknown[]) => void>>;
 
 export const TICK_MS = 16; // ~60Hz
@@ -53,6 +53,11 @@ export interface RespawnEvent {
   playerId: string;
   position: Vec2;
 }
+/** A player started reloading; the magazine refills at `endsAt` (server ms). */
+export interface ReloadEvent {
+  playerId: string;
+  endsAt: number;
+}
 export interface GunSnapshot {
   players: Record<string, PlayerGunState>;
   /** Current HP of each breakable cover, by cover id. */
@@ -64,6 +69,8 @@ interface Entry {
   state: PlayerGunState;
   history: PositionSample[];
   lastMoveAt: number;
+  lastShotAt: number;
+  reloadEndsAt: number;
 }
 
 /** Gun game state: positions, weapon tiers, kills; 60Hz state broadcast via 'state' event. */
@@ -100,12 +107,15 @@ export class GunManager extends EventEmitter {
       [p1, s.p1, p1Base],
       [p2, s.p2, p2Base],
     ] as const) {
+      state.ammo = WEAPONS[player.weaponTier]!.magazine;
       bindPlayer(player, state, base);
       this.entries.set(player.id, {
         player,
         state,
         history: [{ t: now, pos: { ...state.position } }],
         lastMoveAt: now,
+        lastShotAt: -Infinity,
+        reloadEndsAt: 0,
       });
     }
   }
@@ -145,13 +155,20 @@ export class GunManager extends EventEmitter {
     if (this.ended) return false;
     const shooter = this.entries.get(shooterId);
     if (!shooter || !shooter.state.alive) return false;
+    this.settleReload(shooter, now);
+    const weapon = WEAPONS[shooter.player.weaponTier]!;
+    if (now - shooter.lastShotAt < weapon.fireIntervalMs) return false;
+    if (shooter.state.reloading || shooter.state.ammo <= 0) return false;
     const target = [...this.entries.values()].find((e) => e.player.id !== shooterId);
     if (!target || !target.state.alive) return false;
+
+    shooter.lastShotAt = now;
+    shooter.state.ammo -= 1;
+    if (shooter.state.ammo <= 0) this.beginReload(shooter, weapon.reloadMs, now);
 
     const origin = { ...shooter.state.position };
     this.emit("shot", { shooterId, aim, origin } satisfies ShotEvent);
 
-    const weapon = WEAPONS[shooter.player.weaponTier]!;
     const covers = this.intactCovers();
     let hit: boolean;
     if (weapon.kind === "melee") {
@@ -182,6 +199,7 @@ export class GunManager extends EventEmitter {
     const win = isKnifeKill(shooter.player);
     const weaponTier = shooter.player.weaponTier;
     advanceWeapon(shooter.player);
+    this.refillMagazine(shooter);
     target.state.alive = false;
     this.emit("kill", {
       killerId: shooterId,
@@ -196,6 +214,7 @@ export class GunManager extends EventEmitter {
       return true;
     }
     respawnPlayer(target.player);
+    this.refillMagazine(target);
     target.history = [{ t: now, pos: { ...target.state.position } }];
     target.lastMoveAt = now;
     this.emit("respawn", {
@@ -203,6 +222,17 @@ export class GunManager extends EventEmitter {
       position: { ...target.state.position },
     } satisfies RespawnEvent);
     return true;
+  }
+
+  /** Start a manual reload (R). Ignored if already reloading, the magazine is full, or the weapon is the knife. */
+  handleReload(playerId: string, now: number = Date.now()): void {
+    if (this.ended) return;
+    const e = this.entries.get(playerId);
+    if (!e || !e.state.alive) return;
+    this.settleReload(e, now);
+    const weapon = WEAPONS[e.player.weaponTier]!;
+    if (e.state.reloading || e.state.ammo >= weapon.magazine) return;
+    this.beginReload(e, weapon.reloadMs, now);
   }
 
   start(): void {
@@ -219,10 +249,28 @@ export class GunManager extends EventEmitter {
   tick(now: number = Date.now()): void {
     const players: Record<string, PlayerGunState> = {};
     for (const [id, e] of this.entries) {
+      this.settleReload(e, now);
       this.record(e, now);
       players[id] = { ...e.state, position: { ...e.state.position } };
     }
     this.emit("state", { players, covers: this.coverState() } satisfies GunSnapshot);
+  }
+
+  private beginReload(e: Entry, reloadMs: number, now: number): void {
+    e.state.reloading = true;
+    e.reloadEndsAt = now + reloadMs;
+    this.emit("reload", { playerId: e.player.id, endsAt: e.reloadEndsAt } satisfies ReloadEvent);
+  }
+
+  /** Complete a reload whose time has elapsed (checked lazily on shot, reload and tick). */
+  private settleReload(e: Entry, now: number): void {
+    if (e.state.reloading && now >= e.reloadEndsAt) this.refillMagazine(e);
+  }
+
+  /** Full magazine for the current weapon; cancels any reload in progress. */
+  private refillMagazine(e: Entry): void {
+    e.state.ammo = WEAPONS[e.player.weaponTier]!.magazine;
+    e.state.reloading = false;
   }
 
   private damageCover(cover: Cover, damage: number): void {

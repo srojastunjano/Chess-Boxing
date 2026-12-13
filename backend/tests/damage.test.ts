@@ -43,11 +43,11 @@ test("pistol hit leaves 90 HP with no kill or advance; enough hits kill and resp
   assert.equal(a.kills, 0);
   assert.equal(m.getState("b")!.alive, true);
 
-  for (let i = 0; i < 8; i++) m.handleShot("a", { x: 1, y: 0 }, 0, 10);
+  for (let i = 0; i < 8; i++) m.handleShot("a", { x: 1, y: 0 }, 0, 1000 + i * 1000);
   assert.equal(m.getState("b")!.hp, 10);
   assert.equal(kills.length, 0);
 
-  assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10), true);
+  assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10_000), true);
   assert.equal(kills.length, 1);
   assert.equal(hits.length, 9);
   assert.equal(kills[0]!.win, false);

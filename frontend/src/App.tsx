@@ -6,7 +6,7 @@ import { GunGame } from "./components/GunGame";
 import { HomeScreen } from "./components/HomeScreen";
 import { PhaseDisplay } from "./components/PhaseDisplay";
 import { VictoryScreen, type MatchStats, type WinReason } from "./components/VictoryScreen";
-import { PLAYER_MAX_HP } from "@chess-boxing/types/weapons";
+import { PLAYER_MAX_HP, WEAPONS } from "@chess-boxing/types/weapons";
 import { P1_SPAWN, P2_SPAWN, type PlayerGunState } from "./game/arena";
 import { useChessGame } from "./hooks/useChessGame";
 import { useWebSocket } from "./hooks/useWebSocket";
@@ -78,6 +78,8 @@ export function App() {
     killCount: game?.players[i].kills ?? 0,
     alive: true,
     hp: PLAYER_MAX_HP,
+    ammo: WEAPONS[game?.players[i].weaponTier ?? 0]!.magazine,
+    reloading: false,
   });
   const gunState = { p1: gunPlayer(0), p2: gunPlayer(1) };
 

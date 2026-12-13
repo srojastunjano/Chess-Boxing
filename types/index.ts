@@ -19,6 +19,9 @@ export interface GunPlayerState {
   killCount: number;
   alive: boolean;
   hp: number;
+  /** Rounds left in the current weapon's magazine (Infinity serializes as null for the knife). */
+  ammo: number;
+  reloading: boolean;
 }
 
 export interface GameState {
