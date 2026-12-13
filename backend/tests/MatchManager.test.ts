@@ -125,10 +125,10 @@ function setupShot(m: MatchManager, clock: { advance: (n: number) => number }) {
   clock.advance(PHASE_MS);
   m.tick(); // gun phase
   clock.advance(5000);
-  m.gun!.getState("b")!.position = { x: 400, y: 340 };
-  m.gun!.getState("a")!.position = { x: 200, y: 340 };
-  m.handleGunMove("b", { x: 400, y: 340 });
-  m.handleGunMove("a", { x: 200, y: 340 });
+  m.gun!.getState("b")!.position = { x: 400, y: 250 };
+  m.gun!.getState("a")!.position = { x: 200, y: 250 };
+  m.handleGunMove("b", { x: 400, y: 250 });
+  m.handleGunMove("a", { x: 200, y: 250 });
 }
 
 test("win: knife kill", () => {

@@ -22,19 +22,22 @@ export interface PlayerGunState {
 }
 
 export const BG_COLOR = Color.fromHex("#9aa0a6");
-export const COVER_COLOR = Color.fromHex("#2b2f36");
+const COVER_COLORS = {
+  wall: Color.fromHex("#6b6f76"),
+  tree: Color.fromHex("#2f7d3b"),
+  rock: Color.fromHex("#7a6f62"),
+} as const;
 const P1_COLOR = Color.White;
 const P2_COLOR = Color.fromHex("#d94141");
 
 export function buildArena(engine: Engine): void {
   for (const c of COVERS) {
+    const pos = vec(c.x + c.w / 2, c.y + c.h / 2);
+    const color = COVER_COLORS[c.kind];
     engine.add(
-      new Actor({
-        pos: vec(c.x + c.w / 2, c.y + c.h / 2),
-        width: c.w,
-        height: c.h,
-        color: COVER_COLOR,
-      }),
+      c.kind === "tree"
+        ? new Actor({ pos, radius: Math.min(c.w, c.h) / 2, color })
+        : new Actor({ pos, width: c.w, height: c.h, color }),
     );
   }
   engine.add(
