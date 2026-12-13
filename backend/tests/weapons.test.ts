@@ -101,3 +101,12 @@ test("projectile weapons have positive speed; Bazooka is the slowest", () => {
     if (w !== bazooka) assert.ok(bazooka.projectileSpeed! < w.projectileSpeed!, w.name);
   }
 });
+
+test("Burst Rifle is the only burst weapon: 3 rounds 70 ms apart, and a burst fits inside its fire interval", () => {
+  assert.deepEqual(only((w) => w.burstCount !== undefined || w.burstIntervalMs !== undefined), ["Burst Rifle"]);
+  const w = byName("Burst Rifle");
+  assert.equal(w.burstCount, 3);
+  assert.equal(w.burstIntervalMs, 70);
+  assert.ok(w.fireIntervalMs >= (w.burstCount! - 1) * w.burstIntervalMs!);
+  assert.ok(w.magazine >= w.burstCount!);
+});

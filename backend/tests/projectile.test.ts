@@ -34,6 +34,7 @@ const bullet = (pos: Vec2, vel: Vec2, weaponTier = 0, ownerId = "a"): Projectile
   pos,
   vel,
   traveled: 0,
+  bouncesLeft: WEAPONS[weaponTier]!.bounces ?? 0,
 });
 
 test("spawnProjectiles: one pellet flies straight along the aim at the weapon's speed", () => {

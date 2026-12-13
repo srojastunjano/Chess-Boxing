@@ -10,6 +10,8 @@ export interface Projectile {
   pos: Vec2;
   vel: Vec2;
   traveled: number;
+  /** Wall or edge bounces still available. */
+  bouncesLeft: number;
 }
 
 /** A player a projectile can hit. */
@@ -57,6 +59,7 @@ export function spawnProjectiles(
       pos: { ...origin },
       vel: { x: Math.cos(angle) * weapon.projectileSpeed!, y: Math.sin(angle) * weapon.projectileSpeed! },
       traveled: 0,
+      bouncesLeft: weapon.bounces ?? 0,
     };
   });
 }
@@ -80,12 +83,101 @@ function edgeDistance(origin: Vec2, dir: Vec2): number {
   return Math.max(0, Math.min(tx, ty));
 }
 
+const NUDGE = 0.01; // px; moves a bounced projectile off the surface it reflected from
+const FACE_EPS = 1e-6; // px; tolerance when deciding which face or edge an impact point is on
+const CURVE_SUBSTEP_MS = 10; // curving projectiles are flown as straight segments of at most this long
+
 /**
- * Advance a projectile by dtMs and find the first thing it meets along the swept segment: intact
- * cover, a target (swept circle of PLAYER_RADIUS; the owner and targets in a safe zone are ignored),
- * the arena edge, or the end of its range. Collisions are solved on the whole segment, not by
- * sampling, so fast projectiles cannot tunnel through thin walls or a player. Pure: `p` is not mutated.
- * Straight-line flight only; bounces and curves will need to split the segment at each change of direction.
+ * Reflect a projectile that just ended at a wall or the arena edge about the face it hit (both faces at a
+ * corner), spend one bounce and nudge it off the surface. Undefined if it cannot bounce off this end.
+ */
+function bounce(p: Projectile, end: ProjectileEnd): Projectile | undefined {
+  let flipX: boolean;
+  let flipY: boolean;
+  if (end.kind === "cover" && end.cover.kind === "wall") {
+    const c = end.cover;
+    const dx = Math.min(Math.abs(p.pos.x - c.x), Math.abs(p.pos.x - (c.x + c.w)));
+    const dy = Math.min(Math.abs(p.pos.y - c.y), Math.abs(p.pos.y - (c.y + c.h)));
+    flipX = dx <= dy + FACE_EPS;
+    flipY = dy <= dx + FACE_EPS;
+  } else if (end.kind === "edge") {
+    flipX = (p.pos.x <= FACE_EPS && p.vel.x < 0) || (p.pos.x >= ARENA_WIDTH - FACE_EPS && p.vel.x > 0);
+    flipY = (p.pos.y <= FACE_EPS && p.vel.y < 0) || (p.pos.y >= ARENA_HEIGHT - FACE_EPS && p.vel.y > 0);
+  } else {
+    return undefined;
+  }
+  if (!flipX && !flipY) return undefined;
+  const vel = { x: flipX ? -p.vel.x : p.vel.x, y: flipY ? -p.vel.y : p.vel.y };
+  const pos = {
+    x: p.pos.x + (flipX ? Math.sign(vel.x) * NUDGE : 0),
+    y: p.pos.y + (flipY ? Math.sign(vel.y) * NUDGE : 0),
+  };
+  return { ...p, pos, vel, bouncesLeft: p.bouncesLeft - 1 };
+}
+
+/**
+ * Fly `dist` px along the current heading (plus any bounces) and find the first thing met on each swept
+ * leg: intact cover, a target (swept circle of PLAYER_RADIUS; the owner and targets in a safe zone are
+ * ignored), the arena edge, or the end of its range. Collisions are solved on the whole leg, not by
+ * sampling, so fast projectiles cannot tunnel through thin walls or a player.
+ */
+function flyStraight(
+  p: Projectile,
+  dist: number,
+  covers: readonly Cover[],
+  targets: readonly ProjectileTarget[],
+): StepResult {
+  const range = WEAPONS[p.weaponTier]!.range;
+  const speed = Math.hypot(p.vel.x, p.vel.y);
+  let cur = p;
+  let left = dist;
+  for (;;) {
+    const remaining = Math.max(0, range - cur.traveled);
+    const reach = Math.min(left, remaining);
+    const dir = { x: cur.vel.x / speed, y: cur.vel.y / speed };
+
+    // Earliest hit within reach wins; on a tie the first one considered (cover, edge, then players) wins.
+    let best = reach;
+    let end: ProjectileEnd | undefined;
+    const consider = (t: number | undefined, e: ProjectileEnd): void => {
+      if (t === undefined || t > reach || (end && t >= best)) return;
+      best = t;
+      end = e;
+    };
+
+    const cover = firstCoverHit(cur.pos, dir, covers);
+    if (cover) consider(cover.t, { kind: "cover", cover: cover.cover });
+    consider(edgeDistance(cur.pos, dir), { kind: "edge" });
+    for (const target of targets) {
+      if (target.id === cur.ownerId || isInSafeZone(target.pos)) continue;
+      consider(circleHitDistance(cur.pos, dir, target.pos, PLAYER_RADIUS), { kind: "player", targetId: target.id });
+    }
+    if (!end && left >= remaining) end = { kind: "range" };
+
+    const moved: Projectile = {
+      ...cur,
+      pos: { x: cur.pos.x + dir.x * best, y: cur.pos.y + dir.y * best },
+      traveled: cur.traveled + best,
+    };
+    left -= best;
+    const bounced = end && cur.bouncesLeft > 0 ? bounce(moved, end) : undefined;
+    if (!bounced) return { projectile: moved, end };
+    cur = bounced;
+  }
+}
+
+function rotate(p: Projectile, rad: number): Projectile {
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { ...p, vel: { x: p.vel.x * cos - p.vel.y * sin, y: p.vel.x * sin + p.vel.y * cos } };
+}
+
+/**
+ * Advance a projectile by dtMs and find the first thing it ends on (see flyStraight). A weapon with
+ * `bounces` reflects off walls and the arena edge while it has bounces left, continuing the rest of the
+ * step from the impact point; breakable cover always absorbs it. A weapon with `curveRadPerSec` turns at
+ * that constant rate at constant speed, flown as straight sub-segments of at most CURVE_SUBSTEP_MS.
+ * Pure: `p` is not mutated.
  */
 export function stepProjectile(
   p: Projectile,
@@ -95,34 +187,15 @@ export function stepProjectile(
 ): StepResult {
   const speed = Math.hypot(p.vel.x, p.vel.y);
   if (speed === 0) return { projectile: p };
-  const remaining = Math.max(0, WEAPONS[p.weaponTier]!.range - p.traveled);
-  const reach = Math.min(Math.max(0, (speed * dtMs) / 1000), remaining);
-  const dir = { x: p.vel.x / speed, y: p.vel.y / speed };
-
-  // Earliest hit within reach wins; on a tie the first one considered (cover, edge, then players) wins.
-  let best = reach;
-  let end: ProjectileEnd | undefined;
-  const consider = (t: number | undefined, e: ProjectileEnd): void => {
-    if (t === undefined || t > reach || (end && t >= best)) return;
-    best = t;
-    end = e;
-  };
-
-  const cover = firstCoverHit(p.pos, dir, covers);
-  if (cover) consider(cover.t, { kind: "cover", cover: cover.cover });
-  consider(edgeDistance(p.pos, dir), { kind: "edge" });
-  for (const target of targets) {
-    if (target.id === p.ownerId || isInSafeZone(target.pos)) continue;
-    consider(circleHitDistance(p.pos, dir, target.pos, PLAYER_RADIUS), { kind: "player", targetId: target.id });
+  const turn = WEAPONS[p.weaponTier]!.curveRadPerSec ?? 0;
+  const segments = turn ? Math.max(1, Math.ceil(dtMs / CURVE_SUBSTEP_MS)) : 1;
+  const segMs = Math.max(0, dtMs) / segments;
+  const half = (turn * segMs) / 2000; // each segment flies at the mid-turn heading
+  let cur = p;
+  for (let i = 0; i < segments; i++) {
+    const r = flyStraight(turn ? rotate(cur, half) : cur, (speed * segMs) / 1000, covers, targets);
+    if (r.end) return r;
+    cur = turn ? rotate(r.projectile, half) : r.projectile;
   }
-  if (!end && reach >= remaining) end = { kind: "range" };
-
-  return {
-    projectile: {
-      ...p,
-      pos: { x: p.pos.x + dir.x * best, y: p.pos.y + dir.y * best },
-      traveled: p.traveled + best,
-    },
-    end,
-  };
+  return { projectile: cur };
 }

@@ -1,6 +1,15 @@
 import { EventEmitter } from "node:events";
 import type { Player, ProjectileState } from "../../../types/index.js";
-import { COVERS, COVER_MAX_HP, P1_SPAWN, P2_SPAWN, type Cover } from "@chess-boxing/types/arena";
+import {
+  COVERS,
+  COVER_MAX_HP,
+  P1_SPAWN,
+  P2_SPAWN,
+  PLAYER_RADIUS,
+  circleHitsRect,
+  segmentBlocked,
+  type Cover,
+} from "@chess-boxing/types/arena";
 import {
   HISTORY_WINDOW_MS,
   MAX_REWIND_MS,
@@ -9,6 +18,7 @@ import {
   applyDamage,
   bindPlayer,
   initializeGame,
+  isInSafeZone,
   isKnifeKill,
   knifeHits,
   positionAt,
@@ -20,7 +30,13 @@ import {
   type PositionSample,
   type Vec2,
 } from "../services/GunGameService.js";
-import { spawnProjectiles, stepProjectile, type Projectile } from "../services/ProjectileService.js";
+import {
+  spawnProjectiles,
+  stepProjectile,
+  type Projectile,
+  type ProjectileEnd,
+  type ProjectileTarget,
+} from "../services/ProjectileService.js";
 
 export type GunEvent = "shot" | "hit" | "coverHit" | "kill" | "respawn" | "reload" | "state";
 export type GunListeners = Partial<Record<GunEvent, (...args: unknown[]) => void>>;
@@ -69,6 +85,17 @@ export interface GunSnapshot {
   projectiles: ProjectileState[];
 }
 
+/** Rounds of a burst still to fire after the first, all from the original aim. */
+interface PendingBurst {
+  aim: Vec2;
+  left: number;
+  nextAt: number;
+  latencyMs: number;
+}
+
+const WALLS = COVERS.filter((c) => c.kind === "wall");
+const SPLASH_PROBE_PX = 0.5; // splash is measured from this far back along the flight, off a wall it just hit
+
 interface Entry {
   player: Player;
   state: PlayerGunState;
@@ -76,6 +103,7 @@ interface Entry {
   lastMoveAt: number;
   lastShotAt: number;
   reloadEndsAt: number;
+  burst?: PendingBurst;
 }
 
 /** Gun game state: positions, weapon tiers, kills; 60Hz state broadcast via 'state' event. */
@@ -184,21 +212,25 @@ export class GunManager extends EventEmitter {
     if (!target || !target.state.alive) return false;
 
     shooter.lastShotAt = now;
-    shooter.state.ammo -= 1;
-    if (shooter.state.ammo <= 0) this.beginReload(shooter, weapon.reloadMs, now);
-
-    const origin = { ...shooter.state.position };
-    this.emit("shot", { shooterId, aim, origin } satisfies ShotEvent);
+    this.useRound(shooter, weapon.reloadMs, now);
 
     if (weapon.kind === "projectile") {
-      const spawned = spawnProjectiles(shooter.player.weaponTier, origin, aim, shooterId, this.nextProjectileId);
-      this.nextProjectileId += spawned.length;
       // Lag compensation: fly each projectile for the shooter's one-way latency, against targets rewound by it.
       const latency = Math.min(MAX_REWIND_MS, Math.max(0, targetLatencyMs));
-      this.projectiles.push(...this.advance(spawned, latency, now, latency));
+      if (weapon.burstCount && weapon.burstCount > 1 && shooter.state.ammo > 0) {
+        shooter.burst = {
+          aim,
+          left: weapon.burstCount - 1,
+          nextAt: now + weapon.burstIntervalMs!,
+          latencyMs: latency,
+        };
+      }
+      this.fireProjectiles(shooter, aim, latency, now, now);
       return true;
     }
 
+    const origin = { ...shooter.state.position };
+    this.emit("shot", { shooterId, aim, origin } satisfies ShotEvent);
     const covers = this.intactCovers();
     let hit: boolean;
     if (weapon.kind === "melee") {
@@ -230,8 +262,10 @@ export class GunManager extends EventEmitter {
     this.beginReload(e, weapon.reloadMs, now);
   }
 
-  /** Begin the timed state broadcast; projectile flight resumes from `now`, not from when it froze. */
+  /** Begin the timed state broadcast; projectile flight and pending bursts resume from `now`, not from when they froze. */
   start(now: number = Date.now()): void {
+    const frozenMs = Math.max(0, now - this.lastStepAt);
+    for (const e of this.entries.values()) if (e.burst) e.burst.nextAt += frozenMs;
     this.lastStepAt = now;
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -242,13 +276,64 @@ export class GunManager extends EventEmitter {
     this.timer = null;
   }
 
-  /** Advance all projectiles by the time since the last step. Callers must not call it while the gun game is frozen. */
+  /**
+   * Advance all projectiles by the time since the last step, then fire any burst rounds that have come due.
+   * Callers must not call it while the gun game is frozen.
+   */
   step(now: number = Date.now()): void {
     const dt = now - this.lastStepAt;
     if (dt <= 0) return;
     this.lastStepAt = now;
-    if (this.ended || this.projectiles.length === 0) return;
-    this.projectiles = this.advance(this.projectiles, dt, now, 0);
+    if (this.ended) return;
+    if (this.projectiles.length > 0) this.projectiles = this.advance(this.projectiles, dt, now, 0);
+    this.fireBursts(now);
+  }
+
+  /**
+   * Fire the due rounds of each pending burst from the shooter's current position, spaced burstIntervalMs
+   * apart. A round that finds the magazine empty or reloading, or a shooter who died, drops the rest of the burst.
+   */
+  private fireBursts(now: number): void {
+    for (const e of this.entries.values()) {
+      while (e.burst && e.burst.nextAt <= now && !this.ended) {
+        const b = e.burst;
+        if (!e.state.alive || e.state.reloading || e.state.ammo <= 0) {
+          e.burst = undefined;
+          break;
+        }
+        const weapon = WEAPONS[e.player.weaponTier]!;
+        const firedAt = b.nextAt;
+        b.left -= 1;
+        b.nextAt += weapon.burstIntervalMs!;
+        if (b.left <= 0) e.burst = undefined;
+        this.useRound(e, weapon.reloadMs, firedAt);
+        this.fireProjectiles(e, b.aim, b.latencyMs, firedAt, now);
+      }
+    }
+  }
+
+  /** Spend one round of ammo; an emptied magazine starts reloading. */
+  private useRound(shooter: Entry, reloadMs: number, now: number): void {
+    shooter.state.ammo -= 1;
+    if (shooter.state.ammo <= 0) this.beginReload(shooter, reloadMs, now);
+  }
+
+  /**
+   * Spawn one round's projectiles at the shooter's position, fired at `firedAt` and processed at `now`.
+   * They fly for the elapsed time plus the shooter's latency, against targets rewound by that latency.
+   */
+  private fireProjectiles(shooter: Entry, aim: Vec2, latencyMs: number, firedAt: number, now: number): void {
+    const origin = { ...shooter.state.position };
+    this.emit("shot", { shooterId: shooter.player.id, aim, origin } satisfies ShotEvent);
+    const spawned = spawnProjectiles(
+      shooter.player.weaponTier,
+      origin,
+      aim,
+      shooter.player.id,
+      this.nextProjectileId,
+    );
+    this.nextProjectileId += spawned.length;
+    this.projectiles.push(...this.advance(spawned, latencyMs + (now - firedAt), now, latencyMs));
   }
 
   /** Step projectiles, record positions for rewind and broadcast the current state. */
@@ -287,15 +372,57 @@ export class GunManager extends EventEmitter {
         flying.push(projectile);
         continue;
       }
-      const damage = WEAPONS[p.weaponTier]!.damage;
-      if (end.kind === "cover") this.damageCover(end.cover, damage);
-      else if (end.kind === "player") {
-        const shooter = this.entries.get(p.ownerId);
-        const target = this.entries.get(end.targetId);
-        if (shooter && target) this.applyHit(shooter, target, damage, false, now);
-      }
+      this.resolveEnd(projectile, end, targets, now);
     }
     return flying;
+  }
+
+  /**
+   * Apply what a projectile's end does: damage breakable cover or the player it struck, and for a splash
+   * weapon the area around the impact. A direct hit deals damage once; projectile kills never win.
+   */
+  private resolveEnd(p: Projectile, end: ProjectileEnd, targets: readonly ProjectileTarget[], now: number): void {
+    const weapon = WEAPONS[p.weaponTier]!;
+    const shooter = this.entries.get(p.ownerId);
+    const splash = weapon.splashRadius ?? 0;
+    if (end.kind === "cover" && splash === 0) this.damageCover(end.cover, weapon.damage);
+    if (end.kind === "player") {
+      const target = this.entries.get(end.targetId);
+      if (shooter && target) this.applyHit(shooter, target, weapon.damage, false, now);
+    }
+    if (splash > 0) this.applySplash(p, splash, end.kind === "player", shooter, targets, now);
+  }
+
+  /**
+   * Splash around the impact point: every intact breakable cover within `radius`, and the opponent if
+   * within radius + PLAYER_RADIUS, not in a safe zone and not behind a wall. Never the shooter.
+   * `directHit` skips the opponent, who was already damaged.
+   */
+  private applySplash(
+    p: Projectile,
+    radius: number,
+    directHit: boolean,
+    shooter: Entry | undefined,
+    targets: readonly ProjectileTarget[],
+    now: number,
+  ): void {
+    const damage = WEAPONS[p.weaponTier]!.damage;
+    for (const c of this.intactCovers()) {
+      if (c.kind !== "wall" && circleHitsRect(p.pos, radius, c)) this.damageCover(c, damage);
+    }
+    if (directHit || !shooter) return;
+    const opponent = targets.find((t) => t.id !== p.ownerId);
+    const target = opponent && this.entries.get(opponent.id);
+    if (!opponent || !target) return;
+    const speed = Math.hypot(p.vel.x, p.vel.y);
+    const probe = {
+      x: p.pos.x - (p.vel.x / speed) * SPLASH_PROBE_PX,
+      y: p.pos.y - (p.vel.y / speed) * SPLASH_PROBE_PX,
+    };
+    const inRange = Math.hypot(opponent.pos.x - p.pos.x, opponent.pos.y - p.pos.y) <= radius + PLAYER_RADIUS;
+    if (inRange && !isInSafeZone(opponent.pos) && !segmentBlocked(probe, opponent.pos, WALLS)) {
+      this.applyHit(shooter, target, damage, false, now);
+    }
   }
 
   /**
@@ -318,6 +445,8 @@ export class GunManager extends EventEmitter {
     const weaponTier = shooter.player.weaponTier;
     advanceWeapon(shooter.player);
     this.refillMagazine(shooter);
+    shooter.burst = undefined; // the rest of a burst belongs to the old weapon
+    target.burst = undefined;
     target.state.alive = false;
     this.emit("kill", {
       killerId: shooterId,

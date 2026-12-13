@@ -29,6 +29,10 @@ export interface Weapon {
   curveRadPerSec?: number;
   /** Area damage radius on impact, px. */
   splashRadius?: number;
+  /** Rounds fired per accepted shot (burst weapons); each uses one round of ammo. */
+  burstCount?: number;
+  /** Ms between the rounds of a burst. */
+  burstIntervalMs?: number;
 }
 
 export const PLAYER_MAX_HP = 100;
@@ -45,7 +49,7 @@ export const WEAPONS: readonly Weapon[] = [
   { name: "Submachine Gun", piece: "pawn", kind: "projectile", damage: 8, fireIntervalMs: 80, magazine: 30, reloadMs: 1600, projectileSpeed: 2000, range: 800 },
   { name: "Pump Shotgun", piece: "pawn", kind: "projectile", damage: 14, fireIntervalMs: 900, magazine: 6, reloadMs: 2200, projectileSpeed: 1000, range: 450, pellets: 5, spreadRad: 0.35 },
   { name: "Double-Barrel Shotgun", piece: "pawn", kind: "projectile", damage: 10, fireIntervalMs: 700, magazine: 2, reloadMs: 1800, projectileSpeed: 1000, range: 400, pellets: 3, spreadRad: 0.25 },
-  { name: "Burst Rifle", piece: "pawn", kind: "projectile", damage: 15, fireIntervalMs: 250, magazine: 24, reloadMs: 1700, projectileSpeed: 1200, range: 1000 },
+  { name: "Burst Rifle", piece: "pawn", kind: "projectile", damage: 15, fireIntervalMs: 250, magazine: 24, reloadMs: 1700, projectileSpeed: 1200, range: 1000, burstCount: 3, burstIntervalMs: 70 },
   { name: "Assault Rifle", piece: "knight", kind: "projectile", damage: 25, fireIntervalMs: 120, magazine: 30, reloadMs: 1900, projectileSpeed: 1300, range: 1100 },
   { name: "Marksman Rifle", piece: "knight", kind: "projectile", damage: 25, fireIntervalMs: 600, magazine: 10, reloadMs: 2000, projectileSpeed: 1700, range: 1400 },
   { name: "Light Machine Gun", piece: "bishop", kind: "projectile", damage: 20, fireIntervalMs: 110, magazine: 60, reloadMs: 3200, projectileSpeed: 1300, range: 1100 },

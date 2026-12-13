@@ -90,6 +90,13 @@ Tone: cartoonish/comical, inspired by bouncing/ricochet 2D shooters (e.g. Ricoch
 
 Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons.ts` and are tuned in playtests.
 
+### Weapon behaviors
+
+- Boing Blaster (bounce): reflects off stone ruin walls and the map edge, up to its `bounces` (3). Trees and rocks are not bounce surfaces: they absorb the shot and take its damage. Range keeps counting across bounces, and a shot with no bounces left dies on the next wall or edge.
+- Boomerang Gun (curve): the round turns at a constant rate (`curveRadPerSec`) at constant speed, and collides like any other round along its curved path.
+- Burst Rifle (burst): one shot fires 3 rounds 70 ms apart from the original aim. Each round uses one round of ammo; if the magazine runs out mid-burst the rest of the burst is dropped and the reload starts. The fire interval applies to starting a burst. A kill or death cancels the rest of the burst.
+- Grenade Launcher and Bazooka (splash): when the projectile ends (hits a player, cover, wall, the edge, or reaches its range) it damages the opponent if within the splash radius plus player radius of the impact point, and every intact tree or rock within the splash radius. Walls block splash to the opponent; safe zones are immune; the shooter is never damaged. A direct hit on the opponent or on cover deals damage once, not direct plus splash. Projectile kills advance the tier but never win the match.
+
 ## 6. Projectiles and netcode
 
 - All weapons except the Laser Gun (hitscan) and the Knife (melee) fire server-authoritative projectiles.
@@ -120,6 +127,7 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 - Projectile speeds, fire rates, magazine sizes, reload times, splash radii, knife reach and facing angle.
 - Exact map art and zones (forest, ruins, plains).
 - Assumption pending user confirmation: an empty magazine reloads automatically (in addition to R).
+- Assumptions pending user confirmation: splash never damages the shooter; trees/rocks absorb Boing Blaster shots instead of bouncing them; each Burst Rifle round uses one round of ammo.
 
 ## 10. Decision log
 
@@ -137,3 +145,4 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 | 2026-12-13 | PRs are small and atomic; the user reviews and merges all of them. |
 | 2026-12-13 | Fire rate, magazine and reload time are per weapon and server-enforced; R reloads; tier advance and respawn give a full magazine; an empty magazine auto-reloads (assumption pending user confirmation). |
 | 2026-12-13 | Projectile lag compensation: on spawn a projectile is advanced by the shooter's one-way latency (max 200 ms); projectiles freeze during chess phases and resume in the next gun phase. |
+| 2026-12-13 | Weapon behaviors: Boing Blaster bounces off walls and the map edge (trees/rocks absorb), Boomerang curves at a constant turn rate, Burst Rifle fires 3 rounds 70 ms apart (each uses ammo), splash weapons hit the opponent and breakable cover in radius (walls block, no self-damage, direct hits deal damage once) (assumptions pending user confirmation). |
