@@ -95,6 +95,7 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 - All weapons except the Laser Gun (hitscan) and the Knife (melee) fire server-authoritative projectiles.
 - Projectile hits use lag compensation: a rewind window like the existing hitscan, max 200 ms.
 - Projectiles should be dodgeable to an extent without being too easy; speeds are tuned during development.
+- Lag compensation for projectiles: on spawn, a projectile is advanced by the shooter's one-way latency (max 200 ms). Projectiles freeze during chess phases and resume in the next gun phase.
 
 ## 7. Map
 
@@ -135,3 +136,4 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 | 2026-12-13 | Cover: indestructible stone ruins and map edge; breakable trees (40 HP) and rocks (80 HP); damage persists and broken cover stays broken for the whole match. |
 | 2026-12-13 | PRs are small and atomic; the user reviews and merges all of them. |
 | 2026-12-13 | Fire rate, magazine and reload time are per weapon and server-enforced; R reloads; tier advance and respawn give a full magazine; an empty magazine auto-reloads (assumption pending user confirmation). |
+| 2026-12-13 | Projectile lag compensation: on spawn a projectile is advanced by the shooter's one-way latency (max 200 ms); projectiles freeze during chess phases and resume in the next gun phase. |

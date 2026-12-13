@@ -147,6 +147,8 @@ test("normal kill does not end match", () => {
   const { m, a, clock, ends } = setup();
   setupShot(m, clock);
   assert.equal(m.handleGunShot("a", { x: 1, y: 0 }, 0), true);
+  clock.advance(500);
+  m.tick(); // the round arrives
   assert.equal(a.kills, 1);
   assert.equal(ends.length, 0);
   m.stop();
@@ -155,8 +157,10 @@ test("normal kill does not end match", () => {
 test("win: stalemate decided by kill count", () => {
   const { m, a, clock, ends } = setup();
   setupShot(m, clock);
-  m.handleGunShot("a", { x: 1, y: 0 }, 0); // a has 1 kill
-  clock.advance(PHASE_MS);
+  m.handleGunShot("a", { x: 1, y: 0 }, 0);
+  clock.advance(500);
+  m.tick(); // the round arrives: a has 1 kill
+  clock.advance(PHASE_MS - 500);
   m.tick(); // back to chess
   play(m, [
     ["a", "e2", "e3"], ["b", "a7", "a5"], ["a", "d1", "h5"], ["b", "a8", "a6"],

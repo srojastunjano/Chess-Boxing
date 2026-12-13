@@ -38,6 +38,7 @@ test("ammo decrements per accepted shot, including misses", () => {
   assert.equal(m.getState("a")!.ammo, PISTOL.magazine);
   m.handleShot("a", { x: -1, y: 0 }, 0, 1000); // miss
   m.handleShot("a", EAST, 0, 2000); // hit
+  m.step(2500);
   assert.equal(m.getState("a")!.ammo, PISTOL.magazine - 2);
 });
 
@@ -46,7 +47,7 @@ test("empty magazine auto-reloads; shots are rejected until reloadMs elapses, th
   m.getState("b")!.hp = 1000;
   let t = 1000;
   for (let i = 0; i < PISTOL.magazine; i++, t += PISTOL.fireIntervalMs) {
-    assert.equal(m.handleShot("a", { x: -1, y: 0 }, 0, t), false);
+    assert.equal(m.handleShot("a", { x: -1, y: 0 }, 0, t), true);
   }
   const lastShot = t - PISTOL.fireIntervalMs;
   assert.equal(shots.length, PISTOL.magazine);
@@ -118,11 +119,12 @@ test("kill gives the shooter a full magazine for the new weapon and cancels a re
   // Reload in progress blocks the kill shot; wait it out, then fire the killing shot as the last round.
   m.getState("a")!.ammo = 1;
   assert.equal(m.handleShot("a", EAST, 0, 1100 + PISTOL.reloadMs), true);
+  m.step(1100 + PISTOL.reloadMs + 300); // the round arrives: kill, advance to the revolver
   const a = m.getState("a")!;
   assert.equal(a.weaponTier, 1);
   assert.equal(a.reloading, false); // last round would have auto-reloaded the old weapon; cancelled
   assert.equal(a.ammo, WEAPONS[1]!.magazine);
-  assert.equal(m.handleShot("a", { x: -1, y: 0 }, 0, 1100 + PISTOL.reloadMs + WEAPONS[1]!.fireIntervalMs), false);
+  assert.equal(m.handleShot("a", { x: -1, y: 0 }, 0, 1100 + PISTOL.reloadMs + WEAPONS[1]!.fireIntervalMs), true);
   assert.equal(m.getState("a")!.ammo, WEAPONS[1]!.magazine - 1);
 });
 
@@ -134,6 +136,7 @@ test("respawn gives the victim a full magazine and cancels a reload", () => {
   b.ammo = 1;
   b.reloading = true;
   assert.equal(m.handleShot("a", EAST, 0, 1000), true);
+  m.step(1500);
   assert.equal(b.alive, true);
   assert.equal(b.ammo, WEAPONS[0]!.magazine);
   assert.equal(b.reloading, false);

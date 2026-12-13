@@ -115,6 +115,9 @@ export class MatchManager extends EventEmitter {
     this.tickDisconnects(dt);
     if (this.ended) return;
 
+    // Projectiles only fly during gun phases: never step past the end of the current one.
+    if (this.phase === "gun") this.gun?.step(t - Math.max(0, dt - this.phaseTimeMs));
+
     while (dt >= this.phaseTimeMs) {
       dt -= this.phaseTimeMs;
       this.switchPhase();
@@ -192,7 +195,7 @@ export class MatchManager extends EventEmitter {
     if (this.phase === "chess") {
       this.chess.pause(); // freeze chess clock
       this.phase = "gun";
-      this.gun.start(); // resume gun state broadcast
+      this.gun.start(this.now()); // resume gun state broadcast and projectile flight
     } else {
       this.gun.stop(); // freeze gun: no broadcasts, positions kept
       this.phase = "chess";

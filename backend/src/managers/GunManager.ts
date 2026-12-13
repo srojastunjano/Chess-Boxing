@@ -1,8 +1,9 @@
 import { EventEmitter } from "node:events";
-import type { Player } from "../../../types/index.js";
+import type { Player, ProjectileState } from "../../../types/index.js";
 import { COVERS, COVER_MAX_HP, P1_SPAWN, P2_SPAWN, type Cover } from "@chess-boxing/types/arena";
 import {
   HISTORY_WINDOW_MS,
+  MAX_REWIND_MS,
   WEAPONS,
   advanceWeapon,
   applyDamage,
@@ -10,6 +11,7 @@ import {
   initializeGame,
   isKnifeKill,
   knifeHits,
+  positionAt,
   processShot,
   respawnPlayer,
   unbindPlayer,
@@ -18,6 +20,7 @@ import {
   type PositionSample,
   type Vec2,
 } from "../services/GunGameService.js";
+import { spawnProjectiles, stepProjectile, type Projectile } from "../services/ProjectileService.js";
 
 export type GunEvent = "shot" | "hit" | "coverHit" | "kill" | "respawn" | "reload" | "state";
 export type GunListeners = Partial<Record<GunEvent, (...args: unknown[]) => void>>;
@@ -62,6 +65,8 @@ export interface GunSnapshot {
   players: Record<string, PlayerGunState>;
   /** Current HP of each breakable cover, by cover id. */
   covers: Record<number, number>;
+  /** Projectiles currently in flight. */
+  projectiles: ProjectileState[];
 }
 
 interface Entry {
@@ -80,6 +85,10 @@ export class GunManager extends EventEmitter {
   private ended = false;
   /** HP of breakable cover for the whole match; never reset by setPlayers, phases or respawns. */
   private coverHp = new Map<number, number>();
+  /** Projectiles in flight. They persist across phase switches and are advanced only by step(). */
+  private projectiles: Projectile[] = [];
+  private nextProjectileId = 1;
+  private lastStepAt = 0;
 
   constructor(listeners: GunListeners = {}) {
     super();
@@ -101,6 +110,8 @@ export class GunManager extends EventEmitter {
   ): void {
     for (const e of this.entries.values()) unbindPlayer(e.player);
     this.entries.clear();
+    this.projectiles = [];
+    this.lastStepAt = now;
     this.ended = false;
     const s = initializeGame(p1Base, p2Base);
     for (const [player, state, base] of [
@@ -130,6 +141,11 @@ export class GunManager extends EventEmitter {
     return Object.fromEntries(this.coverHp);
   }
 
+  /** Projectiles in flight, as sent to clients. */
+  projectileStates(): ProjectileState[] {
+    return this.projectiles.map((p) => ({ id: p.id, x: p.pos.x, y: p.pos.y, weaponTier: p.weaponTier }));
+  }
+
   getState(id: string): PlayerGunState | undefined {
     return this.entries.get(id)?.state;
   }
@@ -145,7 +161,11 @@ export class GunManager extends EventEmitter {
     return pos;
   }
 
-  /** Resolve a shot: melee for the knife, else hitscan with server-rewind lag compensation. Returns true on a hit. */
+  /**
+   * Resolve a shot: melee for the knife, hitscan (with server-rewind lag compensation) for the laser,
+   * a lag-compensated projectile for every other weapon. Returns true on a hit, or for a projectile
+   * shot, true once the shot is accepted (the projectile resolves over the following steps).
+   */
   handleShot(
     shooterId: string,
     aim: Vec2,
@@ -155,6 +175,7 @@ export class GunManager extends EventEmitter {
     if (this.ended) return false;
     const shooter = this.entries.get(shooterId);
     if (!shooter || !shooter.state.alive) return false;
+    this.step(now); // bring existing projectiles up to date so the new ones start at `now`
     this.settleReload(shooter, now);
     const weapon = WEAPONS[shooter.player.weaponTier]!;
     if (now - shooter.lastShotAt < weapon.fireIntervalMs) return false;
@@ -168,6 +189,15 @@ export class GunManager extends EventEmitter {
 
     const origin = { ...shooter.state.position };
     this.emit("shot", { shooterId, aim, origin } satisfies ShotEvent);
+
+    if (weapon.kind === "projectile") {
+      const spawned = spawnProjectiles(shooter.player.weaponTier, origin, aim, shooterId, this.nextProjectileId);
+      this.nextProjectileId += spawned.length;
+      // Lag compensation: fly each projectile for the shooter's one-way latency, against targets rewound by it.
+      const latency = Math.min(MAX_REWIND_MS, Math.max(0, targetLatencyMs));
+      this.projectiles.push(...this.advance(spawned, latency, now, latency));
+      return true;
+    }
 
     const covers = this.intactCovers();
     let hit: boolean;
@@ -185,42 +215,7 @@ export class GunManager extends EventEmitter {
       if (shot.coverHit) this.damageCover(shot.coverHit, weapon.damage);
     }
     if (!hit) return false;
-
-    if (!applyDamage(target.state, weapon.damage)) {
-      this.emit("hit", {
-        shooterId,
-        victimId: target.player.id,
-        damage: weapon.damage,
-        hp: target.state.hp,
-      } satisfies HitEvent);
-      return true;
-    }
-
-    const win = isKnifeKill(shooter.player);
-    const weaponTier = shooter.player.weaponTier;
-    advanceWeapon(shooter.player);
-    this.refillMagazine(shooter);
-    target.state.alive = false;
-    this.emit("kill", {
-      killerId: shooterId,
-      victimId: target.player.id,
-      weaponTier,
-      killCount: shooter.player.kills,
-      win,
-    } satisfies KillEvent);
-
-    if (win) {
-      this.ended = true;
-      return true;
-    }
-    respawnPlayer(target.player);
-    this.refillMagazine(target);
-    target.history = [{ t: now, pos: { ...target.state.position } }];
-    target.lastMoveAt = now;
-    this.emit("respawn", {
-      playerId: target.player.id,
-      position: { ...target.state.position },
-    } satisfies RespawnEvent);
+    this.applyHit(shooter, target, weapon.damage, true, now);
     return true;
   }
 
@@ -235,7 +230,9 @@ export class GunManager extends EventEmitter {
     this.beginReload(e, weapon.reloadMs, now);
   }
 
-  start(): void {
+  /** Begin the timed state broadcast; projectile flight resumes from `now`, not from when it froze. */
+  start(now: number = Date.now()): void {
+    this.lastStepAt = now;
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
@@ -245,15 +242,103 @@ export class GunManager extends EventEmitter {
     this.timer = null;
   }
 
-  /** Record positions for rewind and broadcast the current state. */
+  /** Advance all projectiles by the time since the last step. Callers must not call it while the gun game is frozen. */
+  step(now: number = Date.now()): void {
+    const dt = now - this.lastStepAt;
+    if (dt <= 0) return;
+    this.lastStepAt = now;
+    if (this.ended || this.projectiles.length === 0) return;
+    this.projectiles = this.advance(this.projectiles, dt, now, 0);
+  }
+
+  /** Step projectiles, record positions for rewind and broadcast the current state. */
   tick(now: number = Date.now()): void {
+    this.step(now);
     const players: Record<string, PlayerGunState> = {};
     for (const [id, e] of this.entries) {
       this.settleReload(e, now);
       this.record(e, now);
       players[id] = { ...e.state, position: { ...e.state.position } };
     }
-    this.emit("state", { players, covers: this.coverState() } satisfies GunSnapshot);
+    this.emit("state", {
+      players,
+      covers: this.coverState(),
+      projectiles: this.projectileStates(),
+    } satisfies GunSnapshot);
+  }
+
+  /**
+   * Fly each projectile for dtMs and resolve what it hits: breakable cover loses HP, the opponent takes
+   * damage (and may die). Returns the projectiles still flying. Targets are positioned `rewindMs`
+   * in the past (lag compensation for freshly fired projectiles), 0 for the current positions.
+   */
+  private advance(list: readonly Projectile[], dtMs: number, now: number, rewindMs: number): Projectile[] {
+    const flying: Projectile[] = [];
+    for (const p of list) {
+      if (this.ended) break;
+      const targets = [...this.entries.values()]
+        .filter((e) => e.state.alive)
+        .map((e) => ({
+          id: e.player.id,
+          pos: (rewindMs > 0 && positionAt(e.history, now - rewindMs)) || e.state.position,
+        }));
+      const { projectile, end } = stepProjectile(p, dtMs, this.intactCovers(), targets);
+      if (!end) {
+        flying.push(projectile);
+        continue;
+      }
+      const damage = WEAPONS[p.weaponTier]!.damage;
+      if (end.kind === "cover") this.damageCover(end.cover, damage);
+      else if (end.kind === "player") {
+        const shooter = this.entries.get(p.ownerId);
+        const target = this.entries.get(end.targetId);
+        if (shooter && target) this.applyHit(shooter, target, damage, false, now);
+      }
+    }
+    return flying;
+  }
+
+  /**
+   * Shared hit flow for hitscan, melee and projectiles: damage the target; on death advance the killer,
+   * refill their magazine, and respawn the victim. Only a knife kill (`canWin`) ends the match.
+   */
+  private applyHit(shooter: Entry, target: Entry, damage: number, canWin: boolean, now: number): void {
+    const shooterId = shooter.player.id;
+    if (!applyDamage(target.state, damage)) {
+      this.emit("hit", {
+        shooterId,
+        victimId: target.player.id,
+        damage,
+        hp: target.state.hp,
+      } satisfies HitEvent);
+      return;
+    }
+
+    const win = canWin && isKnifeKill(shooter.player);
+    const weaponTier = shooter.player.weaponTier;
+    advanceWeapon(shooter.player);
+    this.refillMagazine(shooter);
+    target.state.alive = false;
+    this.emit("kill", {
+      killerId: shooterId,
+      victimId: target.player.id,
+      weaponTier,
+      killCount: shooter.player.kills,
+      win,
+    } satisfies KillEvent);
+
+    if (win) {
+      this.ended = true;
+      return;
+    }
+    respawnPlayer(target.player);
+    this.refillMagazine(target);
+    target.history = [{ t: now, pos: { ...target.state.position } }];
+    target.lastMoveAt = now;
+    this.emit("respawn", {
+      playerId: target.player.id,
+      position: { ...target.state.position },
+    } satisfies RespawnEvent);
   }
 
   private beginReload(e: Entry, reloadMs: number, now: number): void {

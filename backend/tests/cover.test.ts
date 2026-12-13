@@ -38,7 +38,8 @@ test("coverState lists only breakable cover, initialised to max HP", () => {
 
 test("shot at a tree damages it, is blocked, and does not hurt the player", () => {
   const { m, events } = setup();
-  assert.equal(m.handleShot("a", EAST, 0, 10), false);
+  assert.equal(m.handleShot("a", EAST, 0, 10), true);
+  m.step(500); // the round reaches the tree 100 px away
   assert.equal(m.getState("b")!.hp, 100);
   assert.equal(m.coverState()[TREE.id], 30);
   assert.deepEqual(events, [{ coverId: TREE.id, hp: 30, broken: false }]);
@@ -46,7 +47,10 @@ test("shot at a tree damages it, is blocked, and does not hurt the player", () =
 
 test("tree breaks after enough shots; then shots reach the player and movement passes through", () => {
   const { m, events } = setup();
-  for (let i = 0; i < 4; i++) assert.equal(m.handleShot("a", EAST, 0, 10 + i * 2000), false);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(m.handleShot("a", EAST, 0, 10 + i * 2000), true);
+    m.step(500 + i * 2000);
+  }
   assert.equal(m.coverState()[TREE.id], 0);
   assert.deepEqual(events.at(-1), { coverId: TREE.id, hp: 0, broken: true });
   assert.equal(events.length, 4);
@@ -54,6 +58,7 @@ test("tree breaks after enough shots; then shots reach the player and movement p
   assert.equal(m.getState("b")!.hp, 100);
 
   assert.equal(m.handleShot("a", EAST, 0, 20_000), true);
+  m.step(20_500);
   assert.equal(m.getState("b")!.hp, 90);
   assert.equal(events.length, 4); // no further cover events
 
@@ -74,7 +79,8 @@ test("intact tree blocks movement", () => {
 
 test("a miss that hits breakable cover along the ray damages it", () => {
   const { m, events } = setup(0, A_TREE, { x: 300, y: 400 });
-  assert.equal(m.handleShot("a", EAST, 0, 10), false);
+  assert.equal(m.handleShot("a", EAST, 0, 10), true);
+  m.step(500);
   assert.equal(m.coverState()[TREE.id], 30);
   assert.equal(events.length, 1);
 });
@@ -82,14 +88,18 @@ test("a miss that hits breakable cover along the ray damages it", () => {
 test("cover beyond weapon range is not damaged", () => {
   // Pistol range is 900; tree is 1100 px from the shooter.
   const { m, events } = setup(0, { x: 1500, y: 90 }, { x: 1500, y: 400 });
-  assert.equal(m.handleShot("a", { x: -1, y: 0 }, 0, 10), false);
+  assert.equal(m.handleShot("a", { x: -1, y: 0 }, 0, 10), true);
+  m.step(3000); // far longer than the round's flight time
   assert.equal(m.coverState()[TREE.id], 40);
   assert.equal(events.length, 0);
 });
 
 test("walls never take damage and always block", () => {
   const { m, events } = setup(0, { x: 440, y: 136 }, { x: 760, y: 136 });
-  for (let i = 0; i < 20; i++) assert.equal(m.handleShot("a", EAST, 0, 10 + i * 2000), false);
+  for (let i = 0; i < 20; i++) {
+    assert.equal(m.handleShot("a", EAST, 0, 10 + i * 2000), true);
+    m.step(500 + i * 2000);
+  }
   assert.equal(m.getState("b")!.hp, 100);
   assert.equal(events.length, 0);
   assert.equal(m.coverState()[WALL.id], undefined);
@@ -108,11 +118,13 @@ test("knife never damages cover and respects the covers list", () => {
 test("cover HP persists across a respawn", () => {
   const { m } = setup();
   m.handleShot("a", EAST, 0, 10); // tree -> 30
+  m.step(500);
   m.getState("a")!.position = { x: 200, y: 250 };
   m.getState("b")!.position = { x: 400, y: 250 };
   m.getState("b")!.hp = 10;
   m.tick(15); // record the teleported positions for rewind
-  assert.equal(m.handleShot("a", EAST, 0, 2000), true); // kill + respawn
+  assert.equal(m.handleShot("a", EAST, 0, 2000), true);
+  m.step(2500); // kill + respawn
   assert.equal(m.getState("b")!.hp, 100);
   assert.equal(m.coverState()[TREE.id], 30);
 });
@@ -132,6 +144,8 @@ test("cover HP persists across chess and gun phase switches", () => {
   toNextPhase();
   assert.equal(m.phase, "gun");
   m.handleGunShot("a", EAST, 0);
+  t += 500;
+  m.tick(); // the round reaches the tree
   assert.equal(gun.coverState()[TREE.id], 30);
 
   toNextPhase();
@@ -144,6 +158,8 @@ test("cover HP persists across chess and gun phase switches", () => {
   for (let i = 0; i < 3; i++) {
     t += 1000;
     m.handleGunShot("a", EAST, 0);
+    t += 500;
+    m.tick();
   }
   assert.equal(gun.coverState()[TREE.id], 0);
 
@@ -158,8 +174,9 @@ test("cover HP persists across chess and gun phase switches", () => {
 test("state snapshot includes cover HP", () => {
   const { m } = setup();
   m.handleShot("a", EAST, 0, 10);
+  m.step(500);
   let snap: { covers: Record<number, number> } | undefined;
   m.on("state", (s: { covers: Record<number, number> }) => (snap = s));
-  m.tick(20);
+  m.tick(520);
   assert.equal(snap!.covers[TREE.id], 30);
 });

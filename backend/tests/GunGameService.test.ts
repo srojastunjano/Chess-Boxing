@@ -128,6 +128,7 @@ test("GunManager emits shot, kill, respawn, state; knife kill wins", () => {
     if (e === "kill") win = (ev as { win: boolean }).win;
   });
   assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10), true);
+  m.step(500); // the pistol round crosses the 200 px gap
   assert.deepEqual(events, ["shot", "kill", "respawn"]);
   assert.equal(a.weaponTier, 1);
   assert.equal(a.kills, 1);

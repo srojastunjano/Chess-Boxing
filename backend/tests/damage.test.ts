@@ -36,6 +36,7 @@ test("pistol hit leaves 90 HP with no kill or advance; enough hits kill and resp
   m.on("kill", (e: KillEvent) => kills.push(e));
 
   assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10), true);
+  m.step(500); // the pistol round takes ~220 ms to cross the 200 px gap
   assert.equal(m.getState("b")!.hp, 90);
   assert.deepEqual(hits, [{ shooterId: "a", victimId: "b", damage: 10, hp: 90 }]);
   assert.equal(kills.length, 0);
@@ -43,11 +44,15 @@ test("pistol hit leaves 90 HP with no kill or advance; enough hits kill and resp
   assert.equal(a.kills, 0);
   assert.equal(m.getState("b")!.alive, true);
 
-  for (let i = 0; i < 8; i++) m.handleShot("a", { x: 1, y: 0 }, 0, 1000 + i * 1000);
+  for (let i = 0; i < 8; i++) {
+    m.handleShot("a", { x: 1, y: 0 }, 0, 1000 + i * 1000);
+    m.step(1500 + i * 1000);
+  }
   assert.equal(m.getState("b")!.hp, 10);
   assert.equal(kills.length, 0);
 
   assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10_000), true);
+  m.step(10_500);
   assert.equal(kills.length, 1);
   assert.equal(hits.length, 9);
   assert.equal(kills[0]!.win, false);
