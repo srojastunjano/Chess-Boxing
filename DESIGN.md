@@ -32,6 +32,7 @@ Unchanged by the gun-game redesign.
 - Room codes identify a match. Rejoin grace period is 30 s after disconnect (then forfeit).
 - Sessions are in-memory (no database). Transport is WebSocket. The server is authoritative.
 - Gun state is broadcast on a 60 Hz tick.
+- Chess and the gun game do not affect each other. Their only link is the stalemate tiebreak (decided by gun kill count). A match is won by checkmate or by a knife kill; chess timeout and stalemate rules are unchanged.
 - Transparency: the opponent's gun stats are visible during the chess phase; the opponent's chess clock is visible during the gun phase.
 
 ## 2. Gun phase: style and controls
@@ -143,6 +144,8 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 | 2026-12-13 | Map is 1600x800, fully visible and scaled to fit, 180-degree symmetric, bases at opposite corners (P1 bottom-left, P2 top-right). |
 | 2026-12-13 | Cover: indestructible stone ruins and map edge; breakable trees (40 HP) and rocks (80 HP); damage persists and broken cover stays broken for the whole match. |
 | 2026-12-13 | PRs are small and atomic; the user reviews and merges all of them. |
+| 2026-12-13 | No chess-to-gun or gun-to-chess effects; the games only touch at the stalemate tiebreak. Timeout and stalemate rules unchanged. |
+| 2026-12-13 | Scope of the next design pass is visual design of both chess and the gun game. |
 | 2026-12-13 | Fire rate, magazine and reload time are per weapon and server-enforced; R reloads; tier advance and respawn give a full magazine; an empty magazine auto-reloads (assumption pending user confirmation). |
 | 2026-12-13 | Projectile lag compensation: on spawn a projectile is advanced by the shooter's one-way latency (max 200 ms); projectiles freeze during chess phases and resume in the next gun phase. |
 | 2026-12-13 | Weapon behaviors: Boing Blaster bounces off walls and the map edge (trees/rocks absorb), Boomerang curves at a constant turn rate, Burst Rifle fires 3 rounds 70 ms apart (each uses ammo), splash weapons hit the opponent and breakable cover in radius (walls block, no self-damage, direct hits deal damage once) (assumptions pending user confirmation). |
