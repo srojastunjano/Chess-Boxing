@@ -141,6 +141,40 @@ Instant win announcement upon match end (checkmate, timeout, knife kill, or stal
 **Rematch**
 Players can immediately start a new match from victory screen (new room code, fresh state).
 
+## Visual Design
+
+See DESIGN.md, "Visual design", for the full spec.
+
+**Earthy half**
+The bottom-left half of the map, home of the forest team (P1): moss green, deep forest, leaf olive, soil brown, hay gold. Living trees and mossy boulders.
+
+**Dark half**
+The top-right half of the map, home of the ember team (P2): ash black, charred gray, ember red, molten orange (Mordor-like). Charred snags and obsidian-streaked rocks.
+
+**Blight (blend)**
+The gradual diagonal transition between the earthy and dark halves (grass to scorched earth, living to charred trees, ash drifting into meadow). There is no hard line; stone ruin walls along the middle act as landmarks.
+
+**Team Palette (forest / ember)**
+The color set of a team: P1 forest (white in chess) and P2 ember (black in chess), each with base, shade and highlight. It tints clothing and base, never the face or skin. Tokens live in `types/palette.ts`.
+
+**Tier Ladder**
+The 16-slot HUD display (8 pawns, 2 knights, 2 bishops, 2 rooks, queen, king) showing both players' weapon tier progress.
+
+**HUD Strip**
+The persistent bar on top of the screen in both phases: two nameplates and the center phase banner.
+
+**Nameplate**
+A painted sign in the HUD strip showing a player's current-tier piece portrait, kill count and chess clock.
+
+**Phase Banner**
+The center element of the HUD strip showing the current phase and round timer. Also the large "ROUND - GUN!" / "ROUND - CHESS!" banner shown during the ~1.5 s phase transition.
+
+**Mood Arc (World Darkening)**
+The visual tint of the world: each phase has its own tint (chess golden hour, gun uncanny dusk), and the whole world darkens smoothly with the highest tier either player has reached, capped short of black. The king/knife tier has a dedicated eerie finale.
+
+**Character Kit**
+The shared procedural drawing code for the six piece characters (silhouettes, faces, team palettes, squash-and-stretch poses), reused by the chess board, the arena, the HUD and the screens.
+
 ## Infrastructure
 
 **Deployment**

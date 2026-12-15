@@ -11,6 +11,10 @@
     "./weapons": {
       "types": "./dist/weapons.d.ts",
       "default": "./dist/weapons.js"
+    },
+    "./palette": {
+      "types": "./dist/palette.d.ts",
+      "default": "./dist/palette.js"
     }
   },
   "scripts": {
