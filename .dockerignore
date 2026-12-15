@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.claude
+.env
+.env.local
+backend/tests
+frontend/*
+!frontend/package.json

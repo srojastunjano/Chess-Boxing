@@ -1,6 +1,9 @@
 import type { JoinedPayload, JoinPayload, Message } from "../../../types/index";
 
-export const WS_URL = `${globalThis.location?.protocol === "https:" ? "wss" : "ws"}://${globalThis.location?.hostname ?? "localhost"}:8080`;
+/** Backend address: VITE_WS_URL at build time (e.g. wss://<app>.fly.dev), else this host on port 8080 (local dev). */
+export const WS_URL =
+  import.meta.env?.VITE_WS_URL ||
+  `${globalThis.location?.protocol === "https:" ? "wss" : "ws"}://${globalThis.location?.hostname ?? "localhost"}:8080`;
 export const GRACE_PERIOD_MS = 30_000;
 const BASE_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 30_000;
