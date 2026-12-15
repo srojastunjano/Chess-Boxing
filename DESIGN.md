@@ -125,7 +125,7 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 
 - Storybook fantasy, heavily influenced by the art style of Adventure Time (the style only; never copy its characters): hand-painted warm feel, simple rubber-hose characters with selective detail, sometimes-eerie backgrounds, lots of squash-and-stretch comedy. Still Middle-Earth organic.
 - All art is procedural: drawn in code (canvas 2D / SVG), no image asset files.
-- Fonts are the only external assets (Google Fonts): a chunky hand-lettered display font for headings, banners and the HUD; a clean rounded sans for small text (clocks, move list).
+- Fonts are the only external assets (Google Fonts): a chunky hand-lettered display font (Luckiest Guy) for headings, banners and the HUD; a clean rounded sans (Nunito, weights 400/700/800) for small text (clocks, move list).
 - UI panels look like painted wood / parchment signs with thick outlines, drawn in CSS/SVG.
 - Rendering: keep Excalibur for the arena loop and scene. Arena art is drawn by pure procedural draw functions (e.g. `drawPawn(ctx, pose, palette)`), cached to offscreen sprites when static (terrain, cover) and drawn per frame when animated (characters, projectiles).
 - HUD, chess board and screens are React + SVG. Draw functions are shared between arena, HUD and screens.
@@ -233,7 +233,7 @@ Each item is a separate PR.
 - Projectile speeds, fire rates, magazine sizes, reload times, splash radii, knife reach and facing angle.
 - Exact map art and zones (forest, ruins, plains).
 - Assumption pending user confirmation: an empty magazine reloads automatically (in addition to R).
-- Visual design: exact darkening curve and cap; font choice; tier-ladder visual details.
+- Visual design: exact darkening curve and cap; tier-ladder visual details.
 - Assumptions pending user confirmation: splash never damages the shooter; trees/rocks absorb Boing Blaster shots instead of bouncing them; each Burst Rifle round uses one round of ammo; a bounced Boing Blaster shot never damages its own shooter.
 
 ## 11. Decision log
@@ -260,6 +260,7 @@ Each item is a separate PR.
 | 2026-12-15 | Chess board: custom React/SVG board (replaces chessboardjs and jQuery) on a painted backdrop; hay gold / soil brown squares, team moss/ash corners, wooden frame; pieces are the arena characters with squash-and-stretch move, capture, check and checkmate animations. |
 | 2026-12-15 | Characters: 3/4 top-down perspective, six piece types with distinct silhouettes and reactive faces; collision unchanged (axis-aligned), sprites depth-sorted by y. |
 | 2026-12-15 | Teams and map art: P1 forest (white, bottom-left, earthy half) vs P2 ember (black, top-right, dark half); team color tints clothing never skin; each client rotates its view 180° so its base is bottom-left; diagonal blight blend between halves; per-half cover art with identical collision. |
+| 2026-12-15 | Fonts: Luckiest Guy (display: headings, banners, HUD) and Nunito 400/700/800 (body: clocks, small text), loaded from Google Fonts; exposed as CSS vars `--font-display` and `--font-body`. |
 | 2026-12-15 | Mood arc: per-phase tint (chess golden hour, gun uncanny dusk) plus world darkening with the highest tier reached, capped short of black, and an eerie king/knife-tier finale. |
 | 2026-12-15 | Weapons and effects: 16 procedural weapon sprites, distinct projectile visuals, muzzle flash and hit splat; hit feedback is squash flash, damage numbers and short screen shake. |
 | 2026-12-15 | Screens: painted home title scene with wooden room-code sign, waiting screen, victory screen with pose, reason banner and parchment stats, matching connection/rejoin overlay. |
