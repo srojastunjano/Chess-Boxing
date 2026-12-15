@@ -5,6 +5,8 @@ export const PALETTE = {
   parchment: "#F3E3C0", // panels
   wood: "#8A5A33", // signs, board frame
   woodShade: "#5E3B20",
+  skin: "#F2C9A0", // character face and hands; never team-tinted
+  skinShade: "#D9A47A",
   earth: { moss: "#6B8E3D", deepForest: "#2F5D3A", leafOlive: "#8A9A4B", soilBrown: "#6B4A2F", hayGold: "#D9B24C" },
   blight: { ashBlack: "#1E1B1A", charredGray: "#4A4542", emberRed: "#C8402A", moltenOrange: "#F07A2B" },
   board: { light: "#E2C27D", dark: "#8B5E3C" },

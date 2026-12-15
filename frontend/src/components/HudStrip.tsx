@@ -2,7 +2,8 @@ import type { Phase } from "../../../types/index";
 import type { TeamId } from "@chess-boxing/types/palette";
 import { MAX_WEAPON_TIER, WEAPONS } from "@chess-boxing/types/weapons";
 import { Panel } from "./ui/Panel";
-import { PIECE_GLYPH, TierLadder } from "./TierLadder";
+import { CharacterCanvas } from "../art/CharacterCanvas";
+import { TierLadder } from "./TierLadder";
 
 export interface HudPlayer {
   team: TeamId;
@@ -33,7 +34,9 @@ function Nameplate({ player, phase }: { player: HudPlayer; phase: Phase }) {
   const clockActive = phase === "chess" && player.isToMove;
   return (
     <Panel variant="parchment" className={`nameplate nameplate--${player.team}`}>
-      <div className={`portrait portrait--${player.team}`}>{PIECE_GLYPH[weapon.piece]}</div>
+      <div className={`portrait portrait--${player.team}`}>
+        <CharacterCanvas piece={weapon.piece} team={player.team} size={50} />
+      </div>
       <div className="nameplate-info">
         <div className="nameplate-label">{player.label}</div>
         <div className="nameplate-weapon">{weapon.name}</div>
