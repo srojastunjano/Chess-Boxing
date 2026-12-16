@@ -18,6 +18,15 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("gallery")) 
       </StrictMode>,
     ),
   );
+} else if (import.meta.env.DEV && new URLSearchParams(location.search).has("target")) {
+  // Dev-only visual-target pages (/?target=<name>); tree-shaken from production like the gallery.
+  import("./dev/targets/TargetHost").then(({ TargetHost }) =>
+    root.render(
+      <StrictMode>
+        <TargetHost />
+      </StrictMode>,
+    ),
+  );
 } else {
   root.render(
     <StrictMode>
