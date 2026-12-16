@@ -18,6 +18,18 @@ export interface GunPlayerState {
   weaponTier: number;
   killCount: number;
   alive: boolean;
+  hp: number;
+  /** Rounds left in the current weapon's magazine (Infinity serializes as null for the knife). */
+  ammo: number;
+  reloading: boolean;
+}
+
+/** A projectile in flight, as broadcast to clients. */
+export interface ProjectileState {
+  id: number;
+  x: number;
+  y: number;
+  weaponTier: number;
 }
 
 export interface GameState {
@@ -26,6 +38,10 @@ export interface GameState {
   players: [Player, Player];
   fen: string;
   gunState: { p1: GunPlayerState; p2: GunPlayerState };
+  /** Current HP of each breakable cover by cover id (persists for the whole match). */
+  coverHp: Record<number, number>;
+  /** Projectiles currently in flight (frozen during chess phases). */
+  projectiles: ProjectileState[];
 }
 
 /** Server -> client 'state' payload. whiteTime/blackTime are chess clocks in ms. */

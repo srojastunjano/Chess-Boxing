@@ -2,20 +2,37 @@ import type { Player } from "../../../types/index.js";
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
+  COVERS,
   PLAYER_RADIUS,
   SAFE_ZONE,
-  coverHitDistance,
+  firstCoverHit,
   resolveMove,
+  segmentBlocked,
+  type Cover,
+  type Rect,
   type Vec2,
 } from "@chess-boxing/types/arena";
 
+import {
+  KNIFE_FACING_HALF_ANGLE_RAD,
+  MAX_WEAPON_TIER,
+  PLAYER_MAX_HP,
+  WEAPONS,
+} from "@chess-boxing/types/weapons";
+
 export type { Vec2 };
+export { MAX_WEAPON_TIER, WEAPONS };
+export type { Piece, Weapon } from "@chess-boxing/types/weapons";
 
 export interface PlayerGunState {
   position: Vec2;
   weaponTier: number;
   killCount: number;
   alive: boolean;
+  hp: number;
+  /** Rounds left in the current weapon's magazine. */
+  ammo: number;
+  reloading: boolean;
 }
 
 /** A timestamped position, used for server-rewind lag compensation. */
@@ -37,7 +54,6 @@ export interface ShotContext {
 
 export const MAX_SPEED = 300; // px/s
 const MAX_MOVE_DT_MS = 250; // idle time is not banked as movement budget
-export const MAX_WEAPON_TIER = 19; // knife
 export const MAX_REWIND_MS = 200;
 export const HISTORY_WINDOW_MS = 1000;
 
@@ -56,6 +72,9 @@ export function initializeGame(
     weaponTier: 0,
     killCount: 0,
     alive: true,
+    hp: PLAYER_MAX_HP,
+    ammo: WEAPONS[0]!.magazine,
+    reloading: false,
   });
   return { p1: fresh(p1BasePos), p2: fresh(p2BasePos) };
 }
@@ -70,7 +89,12 @@ export function unbindPlayer(player: Player): void {
 }
 
 /** Clamp a requested move to the max speed over dtMs (capped at MAX_MOVE_DT_MS), then to the arena and cover. */
-export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2 {
+export function validateMove(
+  current: Vec2,
+  requested: Vec2,
+  dtMs: number,
+  covers: readonly Rect[] = COVERS,
+): Vec2 {
   const maxDist = (MAX_SPEED * Math.min(MAX_MOVE_DT_MS, Math.max(0, dtMs))) / 1000;
   let dx = requested.x - current.x;
   let dy = requested.y - current.y;
@@ -80,7 +104,7 @@ export function validateMove(current: Vec2, requested: Vec2, dtMs: number): Vec2
     dx *= k;
     dy *= k;
   }
-  return resolveMove(current, { x: current.x + dx, y: current.y + dy }, PLAYER_RADIUS);
+  return resolveMove(current, { x: current.x + dx, y: current.y + dy }, PLAYER_RADIUS, covers);
 }
 
 export function isInSafeZone(pos: Vec2): boolean {
@@ -122,40 +146,70 @@ export function rayHitsCircle(origin: Vec2, dir: Vec2, center: Vec2, radius: num
   return perp <= radius;
 }
 
-/** True if cover lies between the shooter and the target along the aim ray. */
-function coverBlocks(origin: Vec2, aim: Vec2, target: Vec2): boolean {
-  const len = Math.hypot(aim.x, aim.y);
-  const dist = Math.hypot(target.x - origin.x, target.y - origin.y);
-  return coverHitDistance(origin, { x: aim.x / len, y: aim.y / len }) < dist;
-}
-
 /**
  * Server-rewind hitscan. The target is rewound by its estimated latency
  * (clamped to MAX_REWIND_MS) and the ray is tested against that position; cover blocks it.
+ * `coverHit` is the first cover on the ray that stopped the shot or was struck by a miss
+ * (within the shooter's weapon range); it is undefined when the shot hits the target.
  */
 export function processShot(
-  _shooter: Player,
+  shooter: Player,
   targetLatency: number,
   targetPos: Vec2,
   ctx: ShotContext,
-): { hit: boolean; targetAtShotTime?: Vec2 } {
+  covers: readonly Cover[] = COVERS,
+): { hit: boolean; targetAtShotTime?: Vec2; coverHit?: Cover } {
   const now = ctx.now ?? Date.now();
   const latency = Math.min(MAX_REWIND_MS, Math.max(0, targetLatency));
   const rewound =
     (ctx.history && positionAt(ctx.history, now - latency)) || { ...targetPos };
-  const hit =
-    !isInSafeZone(rewound) &&
-    rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS) &&
-    !coverBlocks(ctx.shooterPos, ctx.aim, rewound);
-  return { hit, targetAtShotTime: rewound };
+  const len = Math.hypot(ctx.aim.x, ctx.aim.y);
+  if (len === 0) return { hit: false, targetAtShotTime: rewound };
+  const dir = { x: ctx.aim.x / len, y: ctx.aim.y / len };
+  const first = firstCoverHit(ctx.shooterPos, dir, covers);
+  const targetDist = Math.hypot(rewound.x - ctx.shooterPos.x, rewound.y - ctx.shooterPos.y);
+  const aimedAtTarget =
+    !isInSafeZone(rewound) && rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS);
+  if (aimedAtTarget && !(first && first.t < targetDist)) return { hit: true, targetAtShotTime: rewound };
+  const coverHit = first && first.t <= WEAPONS[shooter.weaponTier]!.range ? first.cover : undefined;
+  return { hit: false, targetAtShotTime: rewound, coverHit };
 }
 
-/** Return the player to their base; weapon tier and kills persist. */
+/** Subtract damage from the player's HP (clamped at 0). Returns true if this hit killed them. */
+export function applyDamage(state: PlayerGunState, damage: number): boolean {
+  state.hp = Math.max(0, state.hp - damage);
+  return state.hp === 0;
+}
+
+/**
+ * Melee test: the target's center is within knife reach (plus player radius), within the facing
+ * half-angle of the aim direction, outside a safe zone, and not behind cover.
+ */
+export function knifeHits(
+  attackerPos: Vec2,
+  aim: Vec2,
+  targetPos: Vec2,
+  covers?: readonly Rect[],
+): boolean {
+  const dx = targetPos.x - attackerPos.x;
+  const dy = targetPos.y - attackerPos.y;
+  const dist = Math.hypot(dx, dy);
+  const aimLen = Math.hypot(aim.x, aim.y);
+  if (aimLen === 0 || dist > WEAPONS[MAX_WEAPON_TIER]!.range + PLAYER_RADIUS) return false;
+  if (dist > 0) {
+    const cos = (aim.x * dx + aim.y * dy) / (aimLen * dist);
+    if (Math.acos(Math.min(1, Math.max(-1, cos))) > KNIFE_FACING_HALF_ANGLE_RAD) return false;
+  }
+  return !isInSafeZone(targetPos) && !segmentBlocked(attackerPos, targetPos, covers);
+}
+
+/** Return the player to their base with full HP; weapon tier and kills persist. */
 export function respawnPlayer(player: Player): void {
   const b = bindings.get(player.id);
   if (!b) return;
   b.state.position = { ...b.base };
   b.state.alive = true;
+  b.state.hp = PLAYER_MAX_HP;
 }
 
 /** On kill: +1 kill, next weapon (capped at knife). Winning is decided by isKnifeKill beforehand. */

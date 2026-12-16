@@ -115,6 +115,9 @@ export class MatchManager extends EventEmitter {
     this.tickDisconnects(dt);
     if (this.ended) return;
 
+    // Projectiles only fly during gun phases: never step past the end of the current one.
+    if (this.phase === "gun") this.gun?.step(t - Math.max(0, dt - this.phaseTimeMs));
+
     while (dt >= this.phaseTimeMs) {
       dt -= this.phaseTimeMs;
       this.switchPhase();
@@ -148,6 +151,11 @@ export class MatchManager extends EventEmitter {
     const hit = this.gun.handleShot(shooterId, aim, targetLatencyMs, this.now());
     this.flush();
     return hit;
+  }
+
+  handleGunReload(playerId: string): void {
+    if (!this.gun || this.phase !== "gun" || this.ended) return;
+    this.gun.handleReload(playerId, this.now());
   }
 
   /** Start the 30s grace period for a disconnected player. */
@@ -187,7 +195,7 @@ export class MatchManager extends EventEmitter {
     if (this.phase === "chess") {
       this.chess.pause(); // freeze chess clock
       this.phase = "gun";
-      this.gun.start(); // resume gun state broadcast
+      this.gun.start(this.now()); // resume gun state broadcast and projectile flight
     } else {
       this.gun.stop(); // freeze gun: no broadcasts, positions kept
       this.phase = "chess";

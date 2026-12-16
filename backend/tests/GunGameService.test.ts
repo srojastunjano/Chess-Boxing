@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import type { Player } from "../../types/index.js";
 import {
   MAX_SPEED,
+  MAX_WEAPON_TIER,
+  WEAPONS,
   advanceWeapon,
   bindPlayer,
   initializeGame,
@@ -17,19 +19,19 @@ const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 
 
 test("initializeGame returns fresh states at bases", () => {
   const { p1, p2 } = initializeGame({ x: 20, y: 20 }, { x: 780, y: 580 });
-  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true });
+  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true, hp: 100, ammo: 12, reloading: false });
   assert.deepEqual(p2.position, { x: 780, y: 580 });
 });
 
 test("valid shot hits target on the ray", () => {
-  const r = processShot(mk("a"), 0, { x: 400, y: 340 }, { shooterPos: { x: 200, y: 340 }, aim: { x: 1, y: 0 }, now: 1000 });
+  const r = processShot(mk("a"), 0, { x: 400, y: 250 }, { shooterPos: { x: 200, y: 250 }, aim: { x: 1, y: 0 }, now: 1000 });
   assert.equal(r.hit, true);
 });
 
 test("miss when aim is off target or behind shooter", () => {
-  const base = { shooterPos: { x: 200, y: 340 }, now: 1000 };
-  assert.equal(processShot(mk("a"), 0, { x: 400, y: 340 }, { ...base, aim: { x: 0, y: 1 } }).hit, false);
-  assert.equal(processShot(mk("a"), 0, { x: 400, y: 340 }, { ...base, aim: { x: -1, y: 0 } }).hit, false);
+  const base = { shooterPos: { x: 200, y: 250 }, now: 1000 };
+  assert.equal(processShot(mk("a"), 0, { x: 400, y: 250 }, { ...base, aim: { x: 0, y: 1 } }).hit, false);
+  assert.equal(processShot(mk("a"), 0, { x: 400, y: 250 }, { ...base, aim: { x: -1, y: 0 } }).hit, false);
 });
 
 test("no hit inside the safe zone", () => {
@@ -41,9 +43,9 @@ test("validateMove clamps speed and arena", () => {
   const p = validateMove({ x: 100, y: 50 }, { x: 500, y: 50 }, 100);
   assert.ok(Math.abs(p.x - 130) < 1e-9);
   assert.deepEqual(validateMove({ x: 20, y: 20 }, { x: -50, y: -50 }, 10000), { x: 16, y: 16 });
-  // walking into cover stops at its edge (cover at x 60..160, y 260..360)
-  const w = validateMove({ x: 30, y: 300 }, { x: 200, y: 300 }, 1000);
-  assert.ok(w.x <= 60 - 16 + 1e-9 && w.x > 20);
+  // walking into cover stops at its edge (wall at x 330..362, y 300..500)
+  const w = validateMove({ x: 290, y: 420 }, { x: 400, y: 420 }, 1000);
+  assert.ok(w.x <= 330 - 16 + 1e-9 && w.x > 290);
 });
 
 test("validateMove does not bank idle time as movement budget", () => {
@@ -59,10 +61,23 @@ test("weapon advances, caps at knife, kills count", () => {
   assert.equal(p.weaponTier, 1);
   assert.equal(p1.weaponTier, 1);
   assert.equal(p1.killCount, 1);
-  p.weaponTier = 19;
+  p.weaponTier = MAX_WEAPON_TIER;
   advanceWeapon(p);
-  assert.equal(p.weaponTier, 19);
+  assert.equal(p.weaponTier, MAX_WEAPON_TIER);
   assert.equal(p.kills, 2);
+});
+
+test("ladder is 16 weapons over the chess pieces, ending in the king's knife", () => {
+  assert.equal(WEAPONS.length, 16);
+  assert.equal(MAX_WEAPON_TIER, 15);
+  const count = (piece: string) => WEAPONS.filter((w) => w.piece === piece).length;
+  assert.deepEqual(
+    ["pawn", "knight", "bishop", "rook", "queen", "king"].map(count),
+    [8, 2, 2, 2, 1, 1],
+  );
+  assert.equal(WEAPONS[0]!.name, "Pistol");
+  assert.equal(WEAPONS[MAX_WEAPON_TIER]!.name, "Knife");
+  assert.equal(new Set(WEAPONS.map((w) => w.name)).size, 16);
 });
 
 test("respawn returns to base keeping tier and kills", () => {
@@ -73,27 +88,29 @@ test("respawn returns to base keeping tier and kills", () => {
   bindPlayer(p, p1, { x: 20, y: 20 });
   p1.position = { x: 300, y: 300 };
   p1.alive = false;
+  p1.hp = 0;
   respawnPlayer(p);
   assert.deepEqual(p1.position, { x: 20, y: 20 });
   assert.equal(p1.alive, true);
+  assert.equal(p1.hp, 100);
   assert.equal(p.weaponTier, 5);
   assert.equal(p.kills, 5);
 });
 
-// Target moves 0 -> 300 along x=400 at 600px/s; shot arrives at t=500.
+// Target moves 0 -> 300 along x=200 at 600px/s; shot arrives at t=500.
 const history: PositionSample[] = [
-  { t: 0, pos: { x: 400, y: 0 } },
-  { t: 500, pos: { x: 400, y: 300 } },
+  { t: 0, pos: { x: 200, y: 0 } },
+  { t: 500, pos: { x: 200, y: 300 } },
 ];
 for (const latency of [50, 100, 150]) {
   test(`lag compensation rewinds ${latency}ms`, () => {
-    const shooterPos = { x: 620, y: 230 };
+    const shooterPos = { x: 420, y: 230 };
     const rewoundY = 300 - 0.6 * latency;
     const aim = { x: -220, y: rewoundY - 230 };
-    const withComp = processShot(mk("a"), latency, { x: 400, y: 300 }, { shooterPos, aim, history, now: 500 });
+    const withComp = processShot(mk("a"), latency, { x: 200, y: 300 }, { shooterPos, aim, history, now: 500 });
     assert.equal(withComp.hit, true);
     assert.ok(Math.abs((withComp.targetAtShotTime?.y ?? 0) - rewoundY) < 1e-9);
-    const noComp = processShot(mk("a"), 0, { x: 400, y: 300 }, { shooterPos, aim, history, now: 500 });
+    const noComp = processShot(mk("a"), 0, { x: 200, y: 300 }, { shooterPos, aim, history, now: 500 });
     assert.equal(noComp.hit, false);
   });
 }
@@ -102,7 +119,8 @@ test("GunManager emits shot, kill, respawn, state; knife kill wins", () => {
   const m = new GunManager();
   const a = mk("a");
   const b = mk("b");
-  m.setPlayers(a, b, { x: 200, y: 340 }, { x: 400, y: 340 }, 0);
+  m.setPlayers(a, b, { x: 200, y: 250 }, { x: 400, y: 250 }, 0);
+  m.getState("b")!.hp = 10; // one pistol hit kills
   const events: string[] = [];
   let win: boolean | undefined;
   for (const e of ["shot", "kill", "respawn", "state"]) m.on(e, (ev: unknown) => {
@@ -110,34 +128,35 @@ test("GunManager emits shot, kill, respawn, state; knife kill wins", () => {
     if (e === "kill") win = (ev as { win: boolean }).win;
   });
   assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10), true);
+  m.step(500); // the pistol round crosses the 200 px gap
   assert.deepEqual(events, ["shot", "kill", "respawn"]);
   assert.equal(a.weaponTier, 1);
   assert.equal(a.kills, 1);
-  assert.deepEqual(m.getState("b")?.position, { x: 400, y: 340 });
+  assert.deepEqual(m.getState("b")?.position, { x: 400, y: 250 });
+  assert.equal(m.getState("b")?.hp, 100);
   m.tick(20);
   assert.equal(events.at(-1), "state");
   // knife win
-  m.setPlayers(a, b, { x: 200, y: 340 }, { x: 400, y: 340 }, 0);
-  a.weaponTier = 19;
+  m.setPlayers(a, b, { x: 200, y: 250 }, { x: 230, y: 250 }, 0);
+  a.weaponTier = MAX_WEAPON_TIER;
   m.handleShot("a", { x: 1, y: 0 }, 0, 10);
   assert.equal(win, true);
 });
 
 test("cover blocks a shot that would otherwise hit; clear line of sight hits", () => {
-  // Cover at x 220..300, y 160..320 sits between these two points on y = 250.
-  const target = { x: 400, y: 250 };
-  const blocked = processShot(mk("a"), 0, target, { shooterPos: { x: 150, y: 250 }, aim: { x: 1, y: 0 }, now: 1 });
+  // Wall at x 330..362, y 300..500 sits between these two points on y = 420.
+  const blocked = processShot(mk("a"), 0, { x: 400, y: 420 }, { shooterPos: { x: 290, y: 420 }, aim: { x: 1, y: 0 }, now: 1 });
   assert.equal(blocked.hit, false);
-  const clear = processShot(mk("a"), 0, target, { shooterPos: { x: 600, y: 250 }, aim: { x: -1, y: 0 }, now: 1 });
+  const clear = processShot(mk("a"), 0, { x: 400, y: 250 }, { shooterPos: { x: 200, y: 250 }, aim: { x: 1, y: 0 }, now: 1 });
   assert.equal(clear.hit, true);
 });
 
 test("lag-compensated shot still respects cover", () => {
   const hist: PositionSample[] = [
-    { t: 0, pos: { x: 400, y: 250 } },
-    { t: 500, pos: { x: 400, y: 340 } },
+    { t: 0, pos: { x: 400, y: 420 } },
+    { t: 500, pos: { x: 400, y: 460 } },
   ];
-  // Rewound 100ms the target is near (400, 280); the cover at x 220..300 is in the way.
-  const r = processShot(mk("a"), 100, { x: 400, y: 340 }, { shooterPos: { x: 150, y: 270 }, aim: { x: 250, y: 10 }, history: hist, now: 500 });
+  // Rewound 100ms the target is near (400, 452); the wall at x 330..362 is in the way.
+  const r = processShot(mk("a"), 100, { x: 400, y: 460 }, { shooterPos: { x: 290, y: 440 }, aim: { x: 110, y: 12 }, history: hist, now: 500 });
   assert.equal(r.hit, false);
 });

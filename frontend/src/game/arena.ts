@@ -1,17 +1,19 @@
-import { Actor, Color, Engine, vec } from "excalibur";
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
+  COVER_MAX_HP,
   COVERS,
   P1_SPAWN,
   P2_SPAWN,
   PLAYER_RADIUS,
   SAFE_ZONE,
+  type Cover,
+  type Rect,
   type Vec2,
 } from "@chess-boxing/types/arena";
 
-export { ARENA_HEIGHT, ARENA_WIDTH, COVERS, P1_SPAWN, P2_SPAWN, PLAYER_RADIUS, SAFE_ZONE };
-export type { Vec2 };
+export { ARENA_HEIGHT, ARENA_WIDTH, COVER_MAX_HP, COVERS, P1_SPAWN, P2_SPAWN, PLAYER_RADIUS, SAFE_ZONE };
+export type { Cover, Rect, Vec2 };
 
 /** Mirrors backend PlayerGunState (frontend rootDir cannot import backend). */
 export interface PlayerGunState {
@@ -19,36 +21,8 @@ export interface PlayerGunState {
   weaponTier: number;
   killCount: number;
   alive: boolean;
-}
-
-export const BG_COLOR = Color.fromHex("#9aa0a6");
-export const COVER_COLOR = Color.fromHex("#2b2f36");
-const P1_COLOR = Color.White;
-const P2_COLOR = Color.fromHex("#d94141");
-
-export function buildArena(engine: Engine): void {
-  for (const c of COVERS) {
-    engine.add(
-      new Actor({
-        pos: vec(c.x + c.w / 2, c.y + c.h / 2),
-        width: c.w,
-        height: c.h,
-        color: COVER_COLOR,
-      }),
-    );
-  }
-  engine.add(
-    new Actor({
-      pos: vec(P1_SPAWN.x, P1_SPAWN.y),
-      radius: PLAYER_RADIUS,
-      color: P1_COLOR,
-    }),
-  );
-  engine.add(
-    new Actor({
-      pos: vec(P2_SPAWN.x, P2_SPAWN.y),
-      radius: PLAYER_RADIUS,
-      color: P2_COLOR,
-    }),
-  );
+  hp: number;
+  /** Infinity (the knife) arrives as null over JSON. */
+  ammo: number | null;
+  reloading: boolean;
 }

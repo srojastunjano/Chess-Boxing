@@ -7,6 +7,10 @@
     "./arena": {
       "types": "./dist/arena.d.ts",
       "default": "./dist/arena.js"
+    },
+    "./weapons": {
+      "types": "./dist/weapons.d.ts",
+      "default": "./dist/weapons.js"
     }
   },
   "scripts": {

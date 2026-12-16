@@ -1,6 +1,7 @@
 import { WebSocket, WebSocketServer } from "ws";
 import type { ChessMovePayload, GameState, GunMovePayload, Message, StatePayload, Vec2 } from "../../types/index.js";
 import { MAX_REWIND_MS } from "./services/GunGameService.js";
+import { PLAYER_MAX_HP, WEAPONS } from "@chess-boxing/types/weapons";
 import { TICK_MS } from "./managers/GunManager.js";
 import {
   MatchManager,
@@ -47,6 +48,9 @@ function buildState(room: Room, match: MatchManager, me: RoomPlayer): StatePaylo
       weaponTier: g?.weaponTier ?? 0,
       killCount: g?.killCount ?? 0,
       alive: g?.alive ?? true,
+      hp: g?.hp ?? PLAYER_MAX_HP,
+      ammo: g?.ammo ?? WEAPONS[0]!.magazine,
+      reloading: g?.reloading ?? false,
     };
   };
   const game: GameState = {
@@ -55,6 +59,8 @@ function buildState(room: Room, match: MatchManager, me: RoomPlayer): StatePaylo
     players: s.players,
     fen: s.fen,
     gunState: { p1: gun(a), p2: gun(b) },
+    coverHp: match.gun?.coverState() ?? {},
+    projectiles: match.gun?.projectileStates() ?? [],
   };
   return {
     ...game,
@@ -171,6 +177,8 @@ export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): Ga
         return;
       }
       match.handleGunShot(me.id, payload.aim, oneWayLatencyMs(me.rttMs));
+    } else if (msg.type === "reload") {
+      match.handleGunReload(me.id);
     } else {
       send(socket, "error", { message: `Unknown message type: ${msg.type}` });
     }

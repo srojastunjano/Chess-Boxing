@@ -8,6 +8,7 @@ import {
   type MatchEndEvent,
   type PhaseChangeEvent,
 } from "../src/managers/MatchManager.js";
+import { MAX_WEAPON_TIER } from "../src/services/GunGameService.js";
 
 const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 0 });
 
@@ -124,16 +125,18 @@ function setupShot(m: MatchManager, clock: { advance: (n: number) => number }) {
   clock.advance(PHASE_MS);
   m.tick(); // gun phase
   clock.advance(5000);
-  m.gun!.getState("b")!.position = { x: 400, y: 340 };
-  m.gun!.getState("a")!.position = { x: 200, y: 340 };
-  m.handleGunMove("b", { x: 400, y: 340 });
-  m.handleGunMove("a", { x: 200, y: 340 });
+  m.gun!.getState("b")!.position = { x: 400, y: 250 };
+  m.gun!.getState("a")!.position = { x: 200, y: 250 };
+  m.handleGunMove("b", { x: 400, y: 250 });
+  m.handleGunMove("a", { x: 200, y: 250 });
+  m.gun!.getState("b")!.hp = 10; // one pistol hit kills
 }
 
 test("win: knife kill", () => {
   const { m, a, clock, ends } = setup();
   setupShot(m, clock);
-  a.weaponTier = 19;
+  a.weaponTier = MAX_WEAPON_TIER;
+  m.gun!.getState("b")!.position = { x: 230, y: 250 }; // within knife reach
   assert.equal(m.handleGunShot("a", { x: 1, y: 0 }, 0), true);
   assert.equal(ends.length, 1);
   assert.equal(ends[0]!.reason, "knife");
@@ -144,6 +147,8 @@ test("normal kill does not end match", () => {
   const { m, a, clock, ends } = setup();
   setupShot(m, clock);
   assert.equal(m.handleGunShot("a", { x: 1, y: 0 }, 0), true);
+  clock.advance(500);
+  m.tick(); // the round arrives
   assert.equal(a.kills, 1);
   assert.equal(ends.length, 0);
   m.stop();
@@ -152,8 +157,10 @@ test("normal kill does not end match", () => {
 test("win: stalemate decided by kill count", () => {
   const { m, a, clock, ends } = setup();
   setupShot(m, clock);
-  m.handleGunShot("a", { x: 1, y: 0 }, 0); // a has 1 kill
-  clock.advance(PHASE_MS);
+  m.handleGunShot("a", { x: 1, y: 0 }, 0);
+  clock.advance(500);
+  m.tick(); // the round arrives: a has 1 kill
+  clock.advance(PHASE_MS - 500);
   m.tick(); // back to chess
   play(m, [
     ["a", "e2", "e3"], ["b", "a7", "a5"], ["a", "d1", "h5"], ["b", "a8", "a6"],
