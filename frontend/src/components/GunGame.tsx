@@ -112,7 +112,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
   }, [playerColor, positionRef]);
 
   return (
-    <div>
+    <div className="gun-game">
       <GunHud me={me} />
       <div ref={fitRef} style={{ display: "flex", justifyContent: "center" }}>
         <div style={{ width: ARENA_WIDTH * scale, height: ARENA_HEIGHT * scale }}>
