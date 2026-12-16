@@ -123,10 +123,17 @@ h3 {
   height: 58px;
   border: 3px solid var(--ink);
   border-radius: 50%;
-  font-size: 34px;
-  line-height: 1;
-  color: var(--parchment);
+  position: relative;
+  overflow: hidden;
   background: radial-gradient(circle at 35% 30%, var(--team-highlight), var(--team) 60%, var(--team-shade));
+}
+
+/* The character stands on the bottom of the medallion; the canvas has transparent room for squash. */
+.portrait canvas {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 1px);
 }
 
 .portrait--p1 {
@@ -271,4 +278,57 @@ h3 {
 
 .marker--p2 {
   background: var(--team-p2-base);
+}
+
+/* ---- Dev gallery (/?gallery) ---- */
+
+.gallery {
+  padding: 16px 20px 40px;
+}
+
+.gallery-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.gallery-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.gallery-btn {
+  font: inherit;
+  padding: 3px 10px;
+  color: var(--ink);
+  background: var(--parchment);
+  border: 3px solid var(--ink);
+  border-radius: 8px 5px 9px 6px;
+  cursor: pointer;
+}
+
+.gallery-btn--on {
+  background: var(--earth-hay-gold);
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: space-around;
+  gap: 8px 12px;
+}
+
+.gallery-cell {
+  margin: 0;
+  text-align: center;
+}
+
+.gallery-small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }

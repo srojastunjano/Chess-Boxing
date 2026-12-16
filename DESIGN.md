@@ -191,6 +191,8 @@ Hex values live in `types/palette.ts`; that file is the single source for colors
 | `parchment`            | `#F3E3C0` | Panels                                  |
 | `wood`                 | `#8A5A33` | Signs, board frame                      |
 | `woodShade`            | `#5E3B20` | Wood shading                            |
+| `skin`                 | `#F2C9A0` | Character face and hands (never tinted) |
+| `skinShade`            | `#D9A47A` | Skin shading                            |
 | `earth.moss`           | `#6B8E3D` | Earthy half                             |
 | `earth.deepForest`     | `#2F5D3A` | Earthy half                             |
 | `earth.leafOlive`      | `#8A9A4B` | Earthy half                             |
@@ -267,3 +269,4 @@ Each item is a separate PR.
 | 2026-12-15 | Palette tokens: hex values live in `types/palette.ts` as the single source for colors; DESIGN.md names the tokens (section 8). |
 | 2026-12-15 | Audio is out of scope for now (later pass); the phase transition has no gong yet. |
 | 2026-12-15 | Visual implementation order fixed as 9 separate PRs (docs and palette first, then UI foundation, character kit, chess board, arena terrain, in-arena characters, weapons, transition and mood arc, screens). |
+| 2026-12-15 | Character kit: pure canvas-2D draw functions (`drawCharacter`, `drawShadow`) for six pieces x two teams, driven by a `Pose` (squash, lift, lean, aim, expression, blink); wobble comes from a seeded hash so frames are deterministic; skin/skinShade palette tokens added; HUD portraits use it; dev-only gallery at `/?gallery`. |
