@@ -15,9 +15,10 @@
 5. [Weapons](#5-weapons)
 6. [Projectiles and netcode](#6-projectiles-and-netcode)
 7. [Map](#7-map)
-8. [Process](#8-process)
-9. [Open questions / to tune](#9-open-questions--to-tune)
-10. [Decision log](#10-decision-log)
+8. [Visual design](#8-visual-design)
+9. [Process](#9-process)
+10. [Open questions / to tune](#10-open-questions--to-tune)
+11. [Decision log](#11-decision-log)
 
 ## 1. Match structure
 
@@ -63,7 +64,7 @@ Unchanged by the gun-game redesign.
 
 - Fire rate, magazine size and reload time are per weapon (`types/weapons.ts`) and enforced by the server. Shots that come faster than the weapon's fire interval, during a reload, or with an empty magazine are ignored.
 - Each accepted shot uses one round. Pressing R starts a reload, unless the magazine is already full or a reload is under way. The knife has no magazine and never reloads.
-- An empty magazine reloads automatically (see section 9).
+- An empty magazine reloads automatically (see section 10).
 - Moving up a tier gives the new weapon a full magazine and cancels any reload. Respawning gives a full magazine too.
 
 ## 5. Weapons
@@ -118,19 +119,124 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
   - Collision uses axis-aligned rectangles; the organic look is rendering only.
 - Broken cover stays broken for the rest of the match, across all chess/gun phase switches. Cover HP also persists across phases.
 
-## 8. Process
+## 8. Visual design
+
+### Style and pipeline
+
+- Storybook fantasy, heavily influenced by the art style of Adventure Time (the style only; never copy its characters): hand-painted warm feel, simple rubber-hose characters with selective detail, sometimes-eerie backgrounds, lots of squash-and-stretch comedy. Still Middle-Earth organic.
+- All art is procedural: drawn in code (canvas 2D / SVG), no image asset files.
+- Fonts are the only external assets (Google Fonts): a chunky hand-lettered display font for headings, banners and the HUD; a clean rounded sans for small text (clocks, move list).
+- UI panels look like painted wood / parchment signs with thick outlines, drawn in CSS/SVG.
+- Rendering: keep Excalibur for the arena loop and scene. Arena art is drawn by pure procedural draw functions (e.g. `drawPawn(ctx, pose, palette)`), cached to offscreen sprites when static (terrain, cover) and drawn per frame when animated (characters, projectiles).
+- HUD, chess board and screens are React + SVG. Draw functions are shared between arena, HUD and screens.
+- Target: desktop/laptop only (mouse + keyboard); the arena is scaled to the viewport. Mobile is out of scope.
+- Audio is out of scope for now (later pass).
+
+### Layout
+
+- The main stage swaps hard between the chess board and the arena per phase. A persistent HUD strip sits on top in both phases. No paused-game thumbnail (may revisit after playtests).
+- HUD strip: two painted nameplates (portrait of the current-tier piece, kill count, chess clock) and a center phase banner with the round timer.
+- A 16-slot tier ladder (8 pawns, 2 knights, 2 bishops, 2 rooks, queen, king) shows both players' progress.
+- Gun-phase overlay: bottom-left panel with own HP bar, weapon icon, and ammo / reload state.
+- Phase transition: ~1.5 s dramatic transition with a "ROUND — GUN!" / "ROUND — CHESS!" style banner and a stage wipe between board and arena. Visual only for now (no gong until the audio pass).
+
+### Chess
+
+- A custom React/SVG board replaces chessboardjs (and jQuery).
+- The board floats on an abstract painted backdrop decorated in the Middle-Earth battlefield style (no literal table or setting).
+- Squares: hand-painted hay gold (light) and soil brown (dark) with visible texture and slightly wobbly edges. Moss creeps on the forest team's corners and ash on the ember team's corners. Thick painted wooden frame.
+- Pieces are the same team-colored characters used in the arena.
+- Animation: subtle idle breathing squash; moves hop with squash-and-stretch; a capture flattens the captured piece in a comic "poof" while the capturer does a small victory hop; check makes the checked king sweat and shake; checkmate gets a bigger finale.
+
+### Characters
+
+- 3/4 top-down perspective (Zelda-like): characters are drawn upright with a visible face and torso; the ground is flat 2D. Collision stays axis-aligned rectangles/circles; sprites are depth-sorted by y.
+- Six piece types (pawn, knight, bishop, rook, queen, king), each with a distinct silhouette and a simple face.
+- Faces react: wince/squish on hit, grin on kill, sweat at low HP, fumble on reload.
+
+### Teams and map art
+
+- P1 = deep forest team = white in chess; owns the earthy bottom-left half. P2 = ember red team = black in chess; owns the dark top-right half.
+- Team color tints clothing and base, never the face/skin.
+- Each client rotates its rendered view 180° so its own base is always bottom-left (safe because the map is 180° rotationally symmetric). Rendering only; server coordinates are unchanged.
+- Earthy half palette: moss green, deep forest, leaf olive, soil brown, hay gold. Dark half palette: ash black, charred gray, ember red, molten orange (Mordor-like).
+- The halves meet in a gradual diagonal "blight" blend (grass → scorched earth, living → charred trees, ash drifting into meadow); no hard line. Stone ruin walls sit along the middle as transition landmarks.
+- Breakable cover keeps identical collision, but its art depends on the half: living trees / mossy boulders on the earthy side, charred snags / obsidian-streaked rocks on the dark side.
+
+### Mood arc
+
+- Each phase has its own tint: chess = warm golden-hour light with fireflies; gun = slightly uncanny dusk and fog, glowing mushrooms, long shadows. Never scary, just a little uncanny.
+- On top of that, the whole world darkens smoothly with the highest tier either player has reached (tier 1 → 16), capped short of black so readability is kept.
+- The king/knife tier gets a dedicated eerie finale: red-tinted sky, pulsing vignette, drifting ash.
+
+### Weapons and effects
+
+- Each of the 16 weapons has its own procedurally drawn sprite (HUD icon + in hand), a distinct projectile visual (e.g. a squiggly Boing round with a bounce effect, a curved trail for the Boomerang Gun, a fat round bazooka shell), a muzzle flash and a hit splat.
+- Hit feedback: squash flash, damage numbers, short screen shake; subtle at low damage.
+
+### Screens
+
+- Home: a painted title scene with the two team characters facing off; room code entry on an animated wooden sign.
+- Waiting: characters idle and the room code is shown prominently.
+- Victory: the winning piece does a victory pose and the loser slumps; the win reason (checkmate / timeout / knife / stalemate / forfeit) is shown as a banner, with stats on a parchment panel.
+- Connection/rejoin overlay styled to match.
+
+### Palette
+
+Hex values live in `types/palette.ts`; that file is the single source for colors. This table names the tokens.
+
+| Token                  | Hex       | Role                                    |
+|------------------------|-----------|-----------------------------------------|
+| `ink`                  | `#2A1E17` | Thick outlines, text                    |
+| `parchment`            | `#F3E3C0` | Panels                                  |
+| `wood`                 | `#8A5A33` | Signs, board frame                      |
+| `woodShade`            | `#5E3B20` | Wood shading                            |
+| `earth.moss`           | `#6B8E3D` | Earthy half                             |
+| `earth.deepForest`     | `#2F5D3A` | Earthy half                             |
+| `earth.leafOlive`      | `#8A9A4B` | Earthy half                             |
+| `earth.soilBrown`      | `#6B4A2F` | Earthy half                             |
+| `earth.hayGold`        | `#D9B24C` | Earthy half                             |
+| `blight.ashBlack`      | `#1E1B1A` | Dark half                               |
+| `blight.charredGray`   | `#4A4542` | Dark half                               |
+| `blight.emberRed`      | `#C8402A` | Dark half                               |
+| `blight.moltenOrange`  | `#F07A2B` | Dark half                               |
+| `board.light`          | `#E2C27D` | Chess light squares                     |
+| `board.dark`           | `#8B5E3C` | Chess dark squares                      |
+| `team.p1.base`         | `#2F5D3A` | Forest team clothing/base (P1, white)   |
+| `team.p1.shade`        | `#1F3F27` | Forest team shading                     |
+| `team.p1.highlight`    | `#5C8F5A` | Forest team highlight                   |
+| `team.p2.base`         | `#C8402A` | Ember team clothing/base (P2, black)    |
+| `team.p2.shade`        | `#8A2A1B` | Ember team shading                      |
+| `team.p2.highlight`    | `#F07A2B` | Ember team highlight                    |
+
+### Implementation order
+
+Each item is a separate PR.
+
+1. Docs + palette tokens + glossary.
+2. UI foundation: fonts, global CSS, painted panel components, layout with the persistent HUD strip (no art).
+3. Character kit: six piece drawings, faces, team palettes, squash/stretch pose system, dev gallery page.
+4. Custom SVG chess board using the character kit (move/capture/check animations), removing chessboardjs + jQuery.
+5. Arena terrain and cover: two-halves map, blight blend, per-half cover art.
+6. In-arena characters, rotated view, depth sorting, HP/ammo/ladder HUD.
+7. Weapons: 16 sprites, projectiles, effects, hit juice.
+8. Phase transition banner (visual only) + world-darkening arc.
+9. Home, waiting, victory and connection screens.
+
+## 9. Process
 
 - PRs are small, modular and atomic.
 - The user reviews and merges every PR. Agents never merge or deploy.
 
-## 9. Open questions / to tune
+## 10. Open questions / to tune
 
 - Projectile speeds, fire rates, magazine sizes, reload times, splash radii, knife reach and facing angle.
 - Exact map art and zones (forest, ruins, plains).
 - Assumption pending user confirmation: an empty magazine reloads automatically (in addition to R).
+- Visual design: exact darkening curve and cap; font choice; tier-ladder visual details.
 - Assumptions pending user confirmation: splash never damages the shooter; trees/rocks absorb Boing Blaster shots instead of bouncing them; each Burst Rifle round uses one round of ammo; a bounced Boing Blaster shot never damages its own shooter.
 
-## 10. Decision log
+## 11. Decision log
 
 | Date       | Decision |
 |------------|----------|
@@ -149,3 +255,14 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 | 2026-12-13 | Fire rate, magazine and reload time are per weapon and server-enforced; R reloads; tier advance and respawn give a full magazine; an empty magazine auto-reloads (assumption pending user confirmation). |
 | 2026-12-13 | Projectile lag compensation: on spawn a projectile is advanced by the shooter's one-way latency (max 200 ms); projectiles freeze during chess phases and resume in the next gun phase. |
 | 2026-12-13 | Weapon behaviors: Boing Blaster bounces off walls and the map edge (trees/rocks absorb), Boomerang curves at a constant turn rate, Burst Rifle fires 3 rounds 70 ms apart (each uses ammo), splash weapons hit the opponent and breakable cover in radius (walls block, no self-damage, direct hits deal damage once) (assumptions pending user confirmation). |
+| 2026-12-15 | Visual style and pipeline: storybook fantasy influenced by Adventure Time's art style (never its characters); all art procedural (canvas 2D / SVG), fonts are the only external assets; Excalibur kept for the arena loop with shared pure draw functions; desktop only. |
+| 2026-12-15 | Layout: hard swap between chess board and arena per phase with a persistent HUD strip (nameplates, phase banner, 16-slot tier ladder); gun-phase overlay bottom-left; ~1.5 s visual-only phase transition. |
+| 2026-12-15 | Chess board: custom React/SVG board (replaces chessboardjs and jQuery) on a painted backdrop; hay gold / soil brown squares, team moss/ash corners, wooden frame; pieces are the arena characters with squash-and-stretch move, capture, check and checkmate animations. |
+| 2026-12-15 | Characters: 3/4 top-down perspective, six piece types with distinct silhouettes and reactive faces; collision unchanged (axis-aligned), sprites depth-sorted by y. |
+| 2026-12-15 | Teams and map art: P1 forest (white, bottom-left, earthy half) vs P2 ember (black, top-right, dark half); team color tints clothing never skin; each client rotates its view 180° so its base is bottom-left; diagonal blight blend between halves; per-half cover art with identical collision. |
+| 2026-12-15 | Mood arc: per-phase tint (chess golden hour, gun uncanny dusk) plus world darkening with the highest tier reached, capped short of black, and an eerie king/knife-tier finale. |
+| 2026-12-15 | Weapons and effects: 16 procedural weapon sprites, distinct projectile visuals, muzzle flash and hit splat; hit feedback is squash flash, damage numbers and short screen shake. |
+| 2026-12-15 | Screens: painted home title scene with wooden room-code sign, waiting screen, victory screen with pose, reason banner and parchment stats, matching connection/rejoin overlay. |
+| 2026-12-15 | Palette tokens: hex values live in `types/palette.ts` as the single source for colors; DESIGN.md names the tokens (section 8). |
+| 2026-12-15 | Audio is out of scope for now (later pass); the phase transition has no gong yet. |
+| 2026-12-15 | Visual implementation order fixed as 9 separate PRs (docs and palette first, then UI foundation, character kit, chess board, arena terrain, in-arena characters, weapons, transition and mood arc, screens). |
