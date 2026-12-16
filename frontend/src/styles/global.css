@@ -82,6 +82,11 @@ h3 {
   margin: auto;
 }
 
+/* The arena must fill the stage so useFitScale measures the available width, not 1600. */
+.stage > .gun-game {
+  width: 100%;
+}
+
 /* ---- HUD strip ---- */
 
 .hud {
