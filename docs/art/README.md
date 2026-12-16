@@ -6,11 +6,11 @@ Core chapter: the rules every piece of art in the game follows. [DESIGN.md](../.
 
 | Chapter | Covers | Status |
 |---|---|---|
-| [README.md](README.md) | Style, readability, color, line, scale, animation, VFX, accessibility, pipeline (this file) | here |
-| [characters.md](characters.md) | Six pieces, faces, poses, team variants | planned |
-| [environment.md](environment.md) | Terrain, blight blend, cover, props, mood | planned |
-| [weapons.md](weapons.md) | 16 weapon sprites, projectiles, muzzle flashes, hit splats | planned |
-| [ui.md](ui.md) | HUD, panels, banners, screens, typography | planned |
+| [README.md](README.md) | Style, readability, color, line, scale, animation, VFX, accessibility, pipeline (this file) | here, in review (#21) |
+| [characters.md](characters.md) | Six pieces, faces, poses, team variants | in review (#22) |
+| [environment.md](environment.md) | Terrain, blight blend, cover, props, mood | in review (#26) |
+| [weapons.md](weapons.md) | 16 weapon sprites, projectiles, muzzle flashes, hit splats | in review (#24) |
+| [ui.md](ui.md) | HUD, panels, banners, screens, typography | in review (#23) |
 
 Rules in a chapter win over this file only for their own subject, and only if they stay inside the pillars and readability hierarchy below.
 
@@ -24,9 +24,14 @@ open http://localhost:5173/?target=          # index of all targets
 open http://localhost:5173/?target=palette   # one target
 ```
 
-| Target | Page file | Shows |
-|---|---|---|
-| `palette` | `frontend/src/dev/targets/pages/Palette.tsx` | Every palette token, value (luminance) strip, team ID under color-blindness |
+| Target | URL | Page file | Shows | PR |
+|---|---|---|---|---|
+| `palette` | `/?target=palette` | `frontend/src/dev/targets/pages/Palette.tsx` | Every palette token, value (luminance) strip, team ID under color-blindness | #21 |
+| `characters` | `/?target=characters` | `pages/Characters.tsx` | Character sheet: six pieces, faces, poses, team variants | #22 |
+| `arena` | `/?target=arena` | `pages/Arena.tsx` | Arena mock: real covers, phase, tier, damage, rotate | #25 (on #26) |
+| `weapons` | `/?target=weapons` | `pages/Weapons.tsx` | 16 weapon sprites, projectiles, flashes, splats | #24 |
+| `hud` | `/?target=hud` | `pages/Hud.tsx` | HUD mock | #23 |
+| `screens` | `/?target=screens` | `pages/Screens.tsx` | Screens mock: lobby, victory and other screens | #23 |
 
 To add a target, add `frontend/src/dev/targets/pages/<Name>.tsx` exporting `default function <Name>Target()` and `export const title`. The page name is the lowercased file name (`Weapons.tsx` is `?target=weapons`). There is no registry. For a fixed design canvas (e.g. the 1600x800 arena) wrap content in `DesignCanvas` from `TargetHost.tsx`. Save screenshots as `docs/art/img/<target>-*.png`.
 
@@ -286,3 +291,20 @@ Everything below is a **Proposal**: it is not yet in DESIGN.md. Owner decides; a
 | 8 | Damage-to-juice table, shake cap 6 px, particle cap 200 | 10 | Playtest |
 | 9 | Reduced-motion behavior and minimum type sizes | 10, 11 | Owner |
 | 10 | Thinner outline on cover (about half character weight) | 3, 7 | Environment chapter |
+
+Each chapter keeps its own Open decisions list; decide those there:
+
+- [Characters](characters.md#9-open-decisions)
+- [Environment](environment.md#8-open-decisions-this-chapter)
+- [Weapons](weapons.md#10-open-decisions)
+- [UI](ui.md#10-open-decisions)
+
+## Cross-cutting findings
+
+Problems found while building the chapters. Details are in the linked chapter.
+
+- Forest and ember body fills are too close in value (Y 0.087 vs 0.161, 1.5:1): [section 4](#4-team-identification-beyond-hue), [characters.md](characters.md).
+- Pieces on `board.dark` and the existing `.phase-timer` fail contrast: [ui.md](ui.md#10-open-decisions).
+- Character vs opposite-half ground contrast is below target (as low as 1.06:1), and the king-tier finale overlay tints P1: [environment.md E6/E7](environment.md#8-open-decisions-this-chapter).
+- Pump Shotgun pellets: DESIGN.md section 5 says projectile, `types/weapons.ts` has 5 pellets on a 0.35 rad fan: [weapons.md](weapons.md#10-open-decisions).
+- Tracer visual start (muzzle, up to 44 px) differs from the server spawn position: [weapons.md](weapons.md#10-open-decisions).

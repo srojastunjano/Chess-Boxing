@@ -336,7 +336,11 @@ h3 {
 /* ---- Dev visual targets (/?target=<name>) ---- */
 
 .target-host {
+  box-sizing: border-box;
+  min-height: 100vh;
   padding: 16px 20px 40px;
+  /* Paint the whole scrollable page, not only the first viewport. */
+  background: linear-gradient(to top right, var(--earth-soil-brown), var(--blight-ash-black));
 }
 
 .target-header {
