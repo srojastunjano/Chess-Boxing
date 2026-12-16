@@ -179,7 +179,7 @@ The shared procedural drawing code for the six piece characters (silhouettes, fa
 
 **Deployment**
 - Frontend: Vercel (React + chessboard.js UI)
-- Backend: Suga (Node.js + WebSocket server)
+- Backend: Suga (Node.js + WebSocket server; one always-on instance, since matches live in memory)
 - Database: None (in-memory, session-based for MVP)
 - Architecture: Single server, all matches in-memory
 

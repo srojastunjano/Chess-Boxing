@@ -84,8 +84,22 @@ function startMatch(room: Room, sessions: SessionStore): void {
   match.gun?.stop();
 }
 
-export function createServer(port = 8080, pingIntervalMs = PING_INTERVAL_MS): GameServer {
-  const wss = new WebSocketServer({ port });
+/** Comma-separated origins (e.g. the ALLOWED_ORIGINS env var) to a list; undefined if none given. */
+export function parseAllowedOrigins(raw: string | undefined): string[] | undefined {
+  const list = (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return list.length > 0 ? list : undefined;
+}
+
+/** `allowedOrigins`: browser origins that may connect; undefined accepts any (local dev). */
+export function createServer(
+  port = 8080,
+  pingIntervalMs = PING_INTERVAL_MS,
+  allowedOrigins?: readonly string[],
+): GameServer {
+  const wss = new WebSocketServer({
+    port,
+    verifyClient: ({ origin }: { origin: string }) => !allowedOrigins || allowedOrigins.includes(origin),
+  });
   const sessions = new SessionStore();
   const lastPongAt = new WeakMap<WebSocket, number>();
   const pingSentAt = new WeakMap<WebSocket, number>();

@@ -1,0 +1,14 @@
+# Game server (backend WebSocket). Matches live in memory in ONE process: keep a single instance.
+# Frontend is deployed separately. Run locally: docker-compose up --build
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      PORT: "8080"
+      # Browser origins allowed to connect, comma-separated (your frontend URL), e.g.:
+      # ALLOWED_ORIGINS: "https://chess-boxing.vercel.app"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
