@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { PALETTE, type TeamId } from "@chess-boxing/types/palette";
 import { WEAPONS } from "@chess-boxing/types/weapons";
 import { drawWeapon, naturalSize } from "../weapons/draw";
-import { SPRITES } from "../weapons/specs";
+import { drawLane, LANE_H, LANE_W, LOOP_MS } from "../weapons/lane";
+import { PROJ, SPRITES, TRAIL_S } from "../weapons/specs";
 import "../weapons/weapons.css";
 
 export const title = "Weapon sheet";
@@ -80,6 +81,27 @@ function Card({ i, team, anchors }: { i: number; team: TeamId; anchors: boolean 
 export default function WeaponsTarget() {
   const [team, setTeam] = useState<TeamId>("p1");
   const [anchors, setAnchors] = useState(true);
+  const [sel, setSel] = useState(2);
+  const reduced = useRef(matchMedia("(prefers-reduced-motion: reduce)").matches).current;
+  const [playing, setPlaying] = useState(!reduced);
+  const [slow, setSlow] = useState(false);
+  const [t, setT] = useState(300);
+
+  useEffect(() => {
+    if (!playing) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      setT((v) => (v + (now - last) * (slow ? 0.25 : 1)) % LOOP_MS);
+      last = now;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, slow]);
+
+  const wp = WEAPONS[sel];
+  const trail = wp.projectileSpeed ? Math.round(wp.projectileSpeed * (PROJ[sel].trailS ?? TRAIL_S)) : 0;
   return (
     <>
       <p>
@@ -99,6 +121,40 @@ export default function WeaponsTarget() {
         {WEAPONS.map((w, i) => (
           <Card key={w.name} i={i} team={team} anchors={anchors} />
         ))}
+      </div>
+
+      <h3>Preview lane</h3>
+      <div className="tweap-picker">
+        {WEAPONS.map((w, i) => (
+          <button key={w.name} aria-pressed={i === sel} onClick={() => setSel(i)}>
+            {i + 1} {w.name}
+          </button>
+        ))}
+      </div>
+      <p>
+        {wp.name}: {wp.kind}, {Number.isFinite(wp.damage) ? `${wp.damage} dmg` : "instant kill"}, every {wp.fireIntervalMs} ms
+        {wp.projectileSpeed ? `, ${wp.projectileSpeed} px/s, trail ${trail} px` : ""}, range {wp.range} px
+        {wp.splashRadius ? `, splash ring ${wp.splashRadius} px (true scale)` : ""}. Target stands at 90% of range (max 520 px).
+      </p>
+      <Cv w={LANE_W} h={LANE_H} className="tweap-lane" draw={(ctx) => drawLane(ctx, sel, t, team, reduced)} />
+      <div className="tweap-controls">
+        <button onClick={() => setPlaying((p) => !p)}>{playing ? "Pause" : "Play"}</button>
+        <label>
+          <input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> slow-mo 0.25x
+        </label>
+        <input
+          type="range"
+          aria-label="Loop time"
+          min={0}
+          max={LOOP_MS}
+          step={4}
+          value={Math.round(t)}
+          onChange={(e) => {
+            setPlaying(false);
+            setT(Number(e.target.value));
+          }}
+        />
+        <span>{Math.round(t)} ms</span>
       </div>
     </>
   );

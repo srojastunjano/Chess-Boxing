@@ -1,4 +1,4 @@
-// Data-driven weapon sprites: parts per weapon. Index = tier - 1 = index into WEAPONS.
+// Data-driven weapon art: sprite parts, projectile looks and juice rules. Index = tier - 1 = index into WEAPONS.
 import { PALETTE } from "@chess-boxing/types/palette";
 
 const { earth, blight, parchment } = PALETTE;
@@ -69,3 +69,45 @@ export const SPRITES: readonly Sprite[] = [
   // 16 Knife: dagger with brass guard
   spr(14, 10, [2.5, 5], [14, 5], r(0, 3, 5, 4, "w", 1.5), r(1, 3, 2, 4, "a", 0), r(4.5, 0.5, 2, 9, "b", 1), p("s", 6.5, 2.5, 11, 2.5, 14, 5, 11, 7.5, 6.5, 7.5)),
 ];
+
+export type ProjShape = "bullet" | "pellet" | "spring" | "boom" | "ball" | "shell" | "beam" | "arc";
+export interface Proj {
+  shape: ProjShape;
+  /** Core diameter in px (art bible: 5 to 16). */
+  core: number;
+  color: string;
+  /** Trail duration in seconds; default TRAIL_S, so trail length is proportional to projectileSpeed. */
+  trailS?: number;
+  splat?: "puff" | "zap" | "slash";
+}
+const { hayGold } = earth;
+const { moltenOrange, emberRed } = blight;
+export const PROJ: readonly Proj[] = [
+  { shape: "bullet", core: 5, color: hayGold },
+  { shape: "bullet", core: 6, color: parchment },
+  { shape: "spring", core: 7, color: moltenOrange, trailS: 0.08 },
+  { shape: "boom", core: 8, color: hayGold, trailS: 0.3 },
+  { shape: "bullet", core: 5, color: parchment },
+  { shape: "pellet", core: 5, color: hayGold },
+  { shape: "pellet", core: 5, color: hayGold },
+  { shape: "bullet", core: 6, color: moltenOrange },
+  { shape: "bullet", core: 6, color: parchment },
+  { shape: "bullet", core: 7, color: hayGold },
+  { shape: "bullet", core: 6, color: hayGold },
+  { shape: "bullet", core: 8, color: parchment },
+  { shape: "beam", core: 5, color: moltenOrange, splat: "zap" },
+  { shape: "ball", core: 12, color: hayGold, trailS: 0.05, splat: "puff" },
+  { shape: "shell", core: 16, color: emberRed, trailS: 0.08, splat: "puff" },
+  { shape: "arc", core: 7, color: parchment, splat: "slash" },
+];
+export const TRAIL_S = 0.02;
+export const FRAME_MS = 16;
+export const BEAM_MS = 90;
+export const SWIPE_MS = 140;
+
+/** Damage -> juice, from art bible section 10. Infinity (knife) lands in the top row. */
+export function juice(damage: number) {
+  const [frames, shake, shakeMs, number, squash] =
+    damage <= 15 ? [1, 0, 0, 16, 0.85] : damage <= 25 ? [2, 2, 80, 20, 0.75] : damage <= 40 ? [3, 4, 120, 24, 0.7] : [4, 6, 180, 30, 0.65];
+  return { frames, shake, shakeMs, number, squash };
+}
