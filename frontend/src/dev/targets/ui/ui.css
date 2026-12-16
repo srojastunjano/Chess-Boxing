@@ -1,0 +1,129 @@
+/* UI mockups (docs/art/ui.md). Palette vars only. Frames are laid out at 1366x768 (u=1) or 1536x864 and zoomed 1.25 to 1920x1080. */
+
+.tui-bar { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-bottom: 14px; }
+.tui-btn { font: inherit; padding: 3px 12px; color: var(--ink); background: var(--parchment); border: 3px solid var(--ink); border-radius: 8px 5px 9px 6px; cursor: pointer; }
+.tui-btn[aria-pressed="true"], .tui-btn[aria-selected="true"] { background: var(--earth-hay-gold); }
+.tui-btn:focus-visible { outline: 3px solid var(--parchment); outline-offset: 2px; }
+.tui-states { display: flex; flex-wrap: wrap; gap: 18px 28px; margin-top: 18px; align-items: flex-start; }
+.tui-states figure { margin: 0; }
+.tui-states figcaption { margin-top: 6px; font-size: 14px; }
+
+.tui-frame { position: relative; display: grid; grid-template-rows: 96px 1fr; overflow: hidden; border: 3px solid var(--ink);
+  background: radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--earth-moss) 55%, transparent), transparent 55%),
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--blight-ember-red) 35%, transparent), transparent 50%),
+    linear-gradient(to top right, var(--earth-soil-brown), var(--blight-ash-black)); }
+.tui-frame--sm { width: 1366px; height: 768px; }
+.tui-frame--lg { width: 1536px; height: 864px; zoom: 1.25; }
+.tui-stage { position: relative; display: grid; place-items: center; min-height: 0; }
+
+/* HUD strip: nameplate | banner | nameplate */
+.tui-hud { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; padding: 6px 12px; }
+.tui-np { display: flex; align-items: center; gap: 10px; height: 84px; padding: 4px 10px; min-width: 0; --team: var(--team-p1-base); --team-shade: var(--team-p1-shade); --team-hi: var(--team-p1-highlight); }
+.tui-np--p2 { --team: var(--team-p2-base); --team-shade: var(--team-p2-shade); --team-hi: var(--team-p2-highlight); }
+.tui-np--me { flex-direction: row; border-left-width: 10px; border-left-color: var(--team); }
+.tui-np--opp { flex-direction: row-reverse; border-right-width: 10px; border-right-color: var(--team); text-align: right; }
+.tui-portrait { flex: none; position: relative; overflow: hidden; width: 60px; height: 60px; border: 3px solid var(--ink); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--team-hi), var(--team) 60%, var(--team-shade)); }
+.tui-portrait canvas { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 1px); }
+.tui-who { flex: 1; min-width: 0; line-height: 1.15; }
+.tui-who b { display: block; font-size: 14px; font-weight: 800; color: var(--team-shade); }
+.tui-who span { display: block; font-family: var(--font-display); font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tui-who i { font-style: normal; font-size: 14px; text-transform: capitalize; }
+.tui-kills { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border: 3px solid var(--ink); border-radius: 50%;
+  background: var(--earth-hay-gold); font-family: var(--font-display); font-size: 22px; line-height: 1; }
+.tui-kills small { display: block; font: 800 12px var(--font-body); margin-top: -4px; }
+.tui-clock { flex: none; display: flex; align-items: center; gap: 4px; padding: 2px 8px; border: 3px solid transparent; border-radius: 8px; min-width: 86px; justify-content: center;
+  font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tui-clock--on { font-size: 24px; color: var(--parchment); border-color: var(--ink); background: var(--team); }
+.tui-clock--paused { opacity: 0.75; }
+.tui-clock--low { font-size: 24px; color: var(--blight-molten-orange); border-color: var(--ink); background: var(--ink); animation: tui-pulse 1s ease-in-out infinite; }
+@keyframes tui-pulse { 50% { box-shadow: 0 0 0 4px var(--blight-molten-orange); } }
+
+.tui-banner { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 500px; height: 84px; padding: 3px 10px; }
+.tui-title { display: flex; align-items: center; gap: 14px; font-family: var(--font-display); font-size: 28px; line-height: 1; letter-spacing: 0.06em; text-shadow: 0 2px 0 var(--ink); }
+.tui-timer { padding: 1px 10px; border: 3px solid var(--ink); border-radius: 7px; background: var(--wood-shade); color: var(--earth-hay-gold);
+  font: 800 20px var(--font-body); letter-spacing: 0; text-shadow: none; font-variant-numeric: tabular-nums; }
+.tui-ladder { display: flex; gap: 6px; }
+.tui-grp { display: flex; gap: 2px; }
+.tui-slot { width: 22px; text-align: center; }
+.tui-glyph { display: grid; place-items: center; height: 22px; border: 2px solid var(--ink); border-radius: 5px 3px 6px 4px; font-size: 15px; line-height: 1; color: var(--ink); background: var(--parchment); }
+.tui-slot--king .tui-glyph { background: var(--earth-hay-gold); color: var(--blight-ember-red); }
+.tui-slot--next .tui-glyph { box-shadow: 0 0 0 2px var(--team-p1-highlight); }
+.tui-ticks { display: flex; justify-content: center; gap: 2px; height: 13px; padding-top: 3px; }
+.tui-tick { width: 9px; height: 6px; margin-top: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 40%, transparent); }
+.tui-tick--p1 { background: var(--team-p1-highlight); box-shadow: 0 0 0 1.5px var(--ink); }
+.tui-tick--p2 { background: var(--team-p2-highlight); box-shadow: 0 0 0 1.5px var(--ink); }
+.tui-mark { width: 12px; height: 12px; margin-top: 0; border: 2px solid var(--ink); animation: tui-bob 1.8s ease-in-out infinite; }
+.tui-mark--p1 { border-radius: 50%; background: var(--team-p1-base); }
+.tui-mark--p2 { transform: rotate(45deg) scale(0.85); background: var(--team-p2-base); }
+@keyframes tui-bob { 50% { translate: 0 -2px; } }
+
+/* Gun overlay */
+.tui-gun { display: flex; gap: 10px; align-items: center; width: 320px; padding: 6px 10px; }
+.tui-gun--stage { position: absolute; left: 56px; bottom: 14px; z-index: 2; }
+.tui-icon { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border: 3px solid var(--ink); border-radius: 8px 5px 9px 6px; background: var(--wood); }
+.tui-icon svg { width: 42px; fill: var(--parchment); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.tui-gun-body { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.tui-gun-name { font-family: var(--font-display); font-size: 20px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tui-hp { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 20px; line-height: 1; }
+.tui-hp-bar { position: relative; flex: 1; height: 16px; overflow: hidden; border: 3px solid var(--ink); border-radius: 8px; background: var(--ink); }
+.tui-hp-ghost, .tui-hp-fill { position: absolute; inset: 0 auto 0 0; }
+.tui-hp-ghost { background: var(--parchment); }
+.tui-hp-fill { background: var(--earth-moss); }
+.tui-hp--mid .tui-hp-fill { background: var(--earth-hay-gold); }
+.tui-hp--low .tui-hp-fill { background: repeating-linear-gradient(135deg, var(--blight-ember-red) 0 6px, var(--blight-molten-orange) 6px 9px); }
+.tui-hp--low { animation: tui-shake 0.5s ease-in-out infinite; }
+@keyframes tui-shake { 25% { translate: -1px 0; } 75% { translate: 1px 0; } }
+.tui-ammo { display: flex; align-items: center; gap: 3px; height: 20px; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tui-ammo b { font: 22px var(--font-display); margin-right: 6px; }
+.tui-pip { width: 9px; height: 18px; border: 2px solid var(--ink); border-radius: 3px 3px 5px 5px; background: var(--earth-hay-gold); }
+.tui-pip--empty { background: transparent; border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.tui-reload { position: relative; flex: 1; height: 16px; border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--parchment); }
+.tui-reload i { position: absolute; inset: 0 auto 0 0; background: var(--blight-molten-orange); }
+
+/* Chess stage */
+.tui-backdrop { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--earth-hay-gold) 28%, transparent), transparent 62%), color-mix(in srgb, var(--earth-hay-gold) 8%, transparent); }
+.tui-board { --sq: 68px; position: relative; padding: 26px; }
+.tui-grid { position: relative; width: calc(var(--sq) * 8); height: calc(var(--sq) * 8); border: 3px solid var(--ink); }
+.tui-grid svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tui-grid canvas { position: absolute; pointer-events: none; }
+.tui-coord { position: absolute; font: 800 14px var(--font-body); color: var(--parchment); text-shadow: 0 1px 0 var(--ink); }
+
+/* Arena stage */
+.tui-arena { position: relative; height: 100%; aspect-ratio: 2 / 1; max-width: 100%; overflow: hidden; --as: 0.84; border: 3px solid var(--ink);
+  background: radial-gradient(circle at 0% 100%, var(--earth-moss), transparent 55%), radial-gradient(circle at 100% 0%, var(--blight-charred-gray), transparent 55%), linear-gradient(to top right, var(--earth-soil-brown), var(--blight-ash-black)); }
+.tui-frame--lg .tui-arena { --as: 0.96; }
+.tui-arena > * { position: absolute; }
+.tui-wall { background: var(--blight-charred-gray); border: 3px solid var(--ink); border-radius: 4px; }
+.tui-tree { border: 3px solid var(--ink); border-radius: 50%; background: var(--earth-moss); }
+.tui-base { width: 2.5%; aspect-ratio: 1; border: 3px dashed var(--ink); }
+.tui-bullet { width: 9px; height: 9px; border: 2px solid var(--ink); border-radius: 50%; background: var(--earth-hay-gold); }
+.tui-dusk { inset: 0; background: color-mix(in srgb, var(--blight-charred-gray) 20%, transparent); mix-blend-mode: multiply; }
+
+/* Screens */
+.tui-screen { position: relative; width: 1366px; height: 768px; overflow: hidden; border: 3px solid var(--ink); display: grid; place-items: center; text-align: center;
+  background: radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--earth-moss) 70%, transparent), transparent 55%),
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--blight-ember-red) 45%, transparent), transparent 50%),
+    linear-gradient(to top right, var(--earth-soil-brown), var(--blight-ash-black)); }
+.tui-screen > * { position: relative; z-index: 4; }
+.tui-logo { margin: 0 0 24px; font-size: 96px; line-height: 1; letter-spacing: 0.04em; color: var(--earth-hay-gold); text-shadow: 0 5px 0 var(--ink), 4px 8px 0 var(--ink); }
+.tui-sign { display: grid; gap: 12px; justify-items: center; width: 520px; padding: 18px 28px 22px; }
+.tui-sign h2 { margin: 0; font-size: 28px; font-weight: 400; text-shadow: 0 2px 0 var(--ink); }
+.tui-code { display: flex; gap: 8px; }
+.tui-code span { display: grid; place-items: center; width: 54px; height: 66px; border: 4px solid var(--ink); border-radius: 8px 5px 9px 6px; background: var(--parchment); color: var(--ink); font: 38px var(--font-display); }
+.tui-code span:empty::after { content: ""; width: 20px; height: 4px; background: color-mix(in srgb, var(--ink) 35%, transparent); }
+.tui-go { font: 30px var(--font-display); letter-spacing: 0.05em; padding: 4px 36px; color: var(--ink); background: var(--earth-hay-gold); border: 4px solid var(--ink); border-radius: 12px 8px 13px 9px; box-shadow: 0 5px 0 var(--ink); }
+.tui-go--off { background: color-mix(in srgb, var(--parchment) 55%, var(--wood)); color: var(--ink); border-style: dashed; box-shadow: none; }
+.tui-chars { position: absolute; bottom: 24px; width: 100%; display: flex; justify-content: space-between; padding: 0 90px; }
+.tui-chars--mid { justify-content: center; gap: 520px; }
+.tui-ribbon { padding: 4px 56px 8px; margin-bottom: 14px; font: 64px var(--font-display); letter-spacing: 0.05em; color: var(--parchment); text-shadow: 0 4px 0 var(--ink); }
+.tui-stats { width: 520px; padding: 14px 24px 16px; text-align: left; }
+.tui-stats table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.tui-stats th { font-family: var(--font-display); font-weight: 400; font-size: 20px; padding-bottom: 4px; }
+.tui-stats td { padding: 3px 0; border-top: 2px solid color-mix(in srgb, var(--ink) 25%, transparent); }
+.tui-stats td:not(:first-child), .tui-stats th:not(:first-child) { text-align: center; }
+.tui-dim { position: absolute; z-index: 3; inset: 0; background: color-mix(in srgb, var(--ink) 65%, transparent); }
+.tui-ring { width: 68px; height: 68px; border-radius: 50%; border: 5px solid var(--ink); background: conic-gradient(var(--earth-hay-gold) 0 62%, var(--parchment) 0); display: grid; place-items: center; }
+.tui-ring b { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--parchment); color: var(--ink); font: 22px var(--font-display); }
+
+@media (prefers-reduced-motion: reduce) { .tui-clock--low, .tui-mark, .tui-hp--low { animation: none; } }
