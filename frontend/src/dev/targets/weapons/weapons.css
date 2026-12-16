@@ -1,0 +1,45 @@
+.tweap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.tweap-card {
+  margin: 0;
+  padding: 6px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--ink);
+  background: var(--parchment);
+  border: 3px solid var(--ink);
+  border-radius: 8px 5px 9px 6px;
+}
+
+.tweap-card b {
+  font-family: var(--font-display);
+  font-weight: normal;
+  font-size: 1rem;
+}
+
+.tweap-icons {
+  display: flex;
+  gap: 8px;
+}
+
+.tweap-icon {
+  line-height: 0;
+  background: var(--wood);
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+}
+
+.tweap-sil {
+  background: var(--parchment);
+}
+
+.tweap-sil canvas {
+  filter: brightness(0);
+}
