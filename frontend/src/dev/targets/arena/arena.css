@@ -1,0 +1,17 @@
+.tarena-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.tarena-controls label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.tarena-canvas {
+  display: block;
+}
