@@ -1,0 +1,97 @@
+/* Character-sheet target (/?target=characters). */
+
+.tchar {
+  padding: 4px 16px 16px;
+  background: var(--blight-ash-black);
+  border-radius: 8px;
+}
+
+.tchar h3 {
+  margin: 22px 0 8px;
+}
+
+.tchar-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: var(--board-light);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+.tchar-stage.tchar-row {
+  flex-direction: row;
+}
+
+.tchar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.tchar-guided {
+  position: relative;
+}
+
+.tchar-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--blight-ember-red);
+  color: var(--blight-ember-red);
+  font-size: 0.7rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.tchar-cell {
+  text-align: center;
+}
+
+.tchar-cell canvas {
+  display: block;
+  margin: 0 auto;
+}
+
+.tchar-film {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.tchar-film > b {
+  width: 36px;
+}
+
+.tchar-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.tchar-view {
+  margin: 0;
+  text-align: center;
+}
+
+.tchar-view > div {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  background: var(--board-light);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  color: var(--ink);
+}
+
+.tchar-rowlabel {
+  width: 100%;
+  text-align: left;
+  font-size: 0.72rem;
+}
