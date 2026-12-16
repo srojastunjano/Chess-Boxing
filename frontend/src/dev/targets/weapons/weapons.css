@@ -43,3 +43,33 @@
 .tweap-sil canvas {
   filter: brightness(0);
 }
+
+.tweap-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.tweap-picker button[aria-pressed="true"] {
+  background: var(--earth-hay-gold);
+  color: var(--ink);
+}
+
+.tweap-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0;
+}
+
+.tweap-controls input[type="range"] {
+  flex: 1;
+  max-width: 420px;
+}
+
+.tweap-lane {
+  max-width: 100%;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+}
