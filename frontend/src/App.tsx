@@ -4,7 +4,7 @@ import { ConnectionOverlay } from "./components/ConnectionOverlay";
 import { ChessBoard } from "./components/ChessBoard";
 import { GunGame } from "./components/GunGame";
 import { HomeScreen } from "./components/HomeScreen";
-import { PhaseDisplay } from "./components/PhaseDisplay";
+import { HudStrip, type HudPlayer } from "./components/HudStrip";
 import { VictoryScreen, type MatchStats, type WinReason } from "./components/VictoryScreen";
 import { useChessGame } from "./hooks/useChessGame";
 import { useWebSocket } from "./hooks/useWebSocket";
@@ -67,8 +67,15 @@ export function App() {
 
   // The server's `joined` identity is not used yet: white = players[0] = p1, black = players[1] = p2.
   const myIdx = chess.playerColor === "w" ? 0 : 1;
-  const opponent = game?.players[1 - myIdx];
-  const opponentChessTimeMs = chess.playerColor === "w" ? chess.blackTime : chess.whiteTime;
+  const whiteToMove = chess.fen.split(" ")[1] !== "b";
+  const hudPlayer = (idx: 0 | 1, label: string): HudPlayer => ({
+    team: idx === 0 ? "p1" : "p2",
+    tier: game?.players[idx]?.weaponTier ?? 0,
+    kills: game?.players[idx]?.kills ?? 0,
+    chessTimeMs: idx === 0 ? chess.whiteTime : chess.blackTime,
+    isToMove: (idx === 0) === whiteToMove,
+    label,
+  });
 
   const join = (code: string) => {
     setServerError(null);
@@ -99,36 +106,37 @@ export function App() {
       {screen === "home" && <HomeScreen disabled={ws.status !== "connected"} onJoin={join} />}
       {screen === "waiting" && <p>Waiting for opponent... (room {roomCode})</p>}
       {screen === "game" && (
-        <>
-          <PhaseDisplay
+        <div className="game-layout">
+          <HudStrip
+            me={hudPlayer(myIdx, "You")}
+            opponent={hudPlayer(myIdx === 0 ? 1 : 0, "Opponent")}
             phase={phase}
             timeRemaining={timeRemaining}
-            opponentChessTimeMs={opponentChessTimeMs}
-            opponentWeaponTier={opponent?.weaponTier ?? 0}
-            opponentKills={opponent?.kills ?? 0}
           />
-          {phase === "chess" ? (
-            <ChessBoard
-              fen={chess.fen}
-              whiteTime={chess.whiteTime}
-              blackTime={chess.blackTime}
-              playerColor={chess.playerColor}
-              onMove={chess.makeMove}
-              gameStatus={chess.status}
-              error={chess.error}
-            />
-          ) : (
-            game && (
-              <GunGame
-                gunState={game.gunState}
-                coverHp={game.coverHp}
-                projectiles={game.projectiles}
-                playerColor={myIdx === 0 ? "p1" : "p2"}
-                socket={ws}
+          <div className="stage">
+            {phase === "chess" ? (
+              <ChessBoard
+                fen={chess.fen}
+                whiteTime={chess.whiteTime}
+                blackTime={chess.blackTime}
+                playerColor={chess.playerColor}
+                onMove={chess.makeMove}
+                gameStatus={chess.status}
+                error={chess.error}
               />
-            )
-          )}
-        </>
+            ) : (
+              game && (
+                <GunGame
+                  gunState={game.gunState}
+                  coverHp={game.coverHp}
+                  projectiles={game.projectiles}
+                  playerColor={myIdx === 0 ? "p1" : "p2"}
+                  socket={ws}
+                />
+              )
+            )}
+          </div>
+        </div>
       )}
       {screen === "victory" && matchEnd && (
         <VictoryScreen
