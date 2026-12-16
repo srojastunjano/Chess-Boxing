@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChessMovePayload, Message } from "../../../types/index";
 import type { UseWebSocket } from "./useWebSocket";
 
@@ -60,6 +60,7 @@ export function useChessGame({ socket, roomCode }: UseChessGameArgs): UseChessGa
   const [playerColor, setPlayerColor] = useState<ChessColor>("w");
   const [status, setStatus] = useState<ChessStatus>("active");
   const [error, setError] = useState<string | null>(null);
+  const lastApplied = useRef<ChessStatePayload | null>(null);
 
   // Reset when joining a different room.
   useEffect(() => {
@@ -68,6 +69,7 @@ export function useChessGame({ socket, roomCode }: UseChessGameArgs): UseChessGa
     setBlackTime(INITIAL_TIME_MS);
     setStatus("active");
     setError(null);
+    lastApplied.current = null;
   }, [roomCode]);
 
   useEffect(() => {
@@ -75,6 +77,18 @@ export function useChessGame({ socket, roomCode }: UseChessGameArgs): UseChessGa
     const { type, payload } = lastMessage;
     if (type === "chess_state" || type === "state") {
       if (!isChessState(payload)) return;
+      // Gun-phase frames arrive ~55 Hz with unchanged chess fields; re-setting state on each trips React's update-depth limit.
+      const last = lastApplied.current;
+      if (
+        last &&
+        last.fen === payload.fen &&
+        last.whiteTime === payload.whiteTime &&
+        last.blackTime === payload.blackTime &&
+        last.status === payload.status &&
+        last.playerColor === payload.playerColor
+      )
+        return;
+      lastApplied.current = payload;
       setFen(payload.fen);
       setWhiteTime(payload.whiteTime);
       setBlackTime(payload.blackTime);
