@@ -1,6 +1,6 @@
 import type { JoinedPayload, JoinPayload, Message } from "../../../types/index";
 
-/** Backend address: VITE_WS_URL at build time (e.g. wss://<app>.fly.dev), else this host on port 8080 (local dev). */
+/** Backend address: VITE_WS_URL at build time (e.g. wss://<project>.suga.run), else this host on port 8080 (local dev). */
 export const WS_URL =
   import.meta.env?.VITE_WS_URL ||
   `${globalThis.location?.protocol === "https:" ? "wss" : "ws"}://${globalThis.location?.hostname ?? "localhost"}:8080`;

@@ -118,7 +118,7 @@ Players can immediately start a new match from victory screen (new room code, fr
 
 **Deployment**
 - Frontend: Vercel (React + chessboard.js UI)
-- Backend: Fly.io (Node.js + WebSocket server; one always-on machine, since matches live in memory)
+- Backend: Suga (Node.js + WebSocket server; one always-on instance, since matches live in memory)
 - Database: None (in-memory, session-based for MVP)
 - Architecture: Single server, all matches in-memory
 

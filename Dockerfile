@@ -1,4 +1,4 @@
-# Game server (backend WebSocket) image for Fly.io. The frontend is deployed separately.
+# Game server (backend WebSocket) image for Suga. The frontend is deployed separately.
 
 FROM node:22-alpine AS build
 WORKDIR /app
