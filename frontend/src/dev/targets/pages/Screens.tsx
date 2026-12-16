@@ -65,7 +65,7 @@ const SCREENS: Record<(typeof TABS)[number], ReactNode> = {
         </Panel>
         <p style={{ display: "flex", gap: 20, justifyContent: "center" }}><button type="button" className="tui-go">REMATCH</button><button type="button" className="tui-go tui-go--off">LOBBY</button></p>
       </div>
-      <div className="tui-chars"><Char piece="king" team="p1" size={210} pose={WIN} /><Char piece="queen" team="p2" size={190} pose={LOSE} /></div>
+      <div className="tui-chars"><Char piece="king" team="p1" size={210} pose={WIN} /><Char piece="king" team="p2" size={190} pose={LOSE} /></div>
     </>
   ),
   "Connection lost": (
