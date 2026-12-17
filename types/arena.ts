@@ -21,6 +21,28 @@ export const BASE_PROTECTION_MS = 10_000;
 export const PLAYER_RADIUS = 16;
 export const ARENA_CENTER: Vec2 = { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 };
 
+/** Gun-phase ms left when the blight (the closing ring that forces a fight) appears. */
+export const BLIGHT_START_MS = 45_000;
+/** Gun-phase ms left when the blight has fully closed. */
+export const BLIGHT_CLOSED_MS = 15_000;
+export const BLIGHT_MIN_RADIUS = 300;
+/** Radius at which the safe circle just touches the arena corners. */
+export const BLIGHT_MAX_RADIUS = Math.hypot(ARENA_WIDTH / 2, ARENA_HEIGHT / 2);
+/** HP per second lost by a player outside the safe circle. */
+export const BLIGHT_DPS = 10;
+
+/**
+ * Radius of the safe circle around ARENA_CENTER with `msLeft` ms left in the gun phase: null before the
+ * blight appears, shrinking linearly to BLIGHT_MIN_RADIUS at BLIGHT_CLOSED_MS, then held there.
+ * A player is in the blight when their distance from ARENA_CENTER is greater than the radius.
+ */
+export function blightRadius(msLeft: number): number | null {
+  if (msLeft > BLIGHT_START_MS) return null;
+  if (msLeft <= BLIGHT_CLOSED_MS) return BLIGHT_MIN_RADIUS;
+  const t = (BLIGHT_START_MS - msLeft) / (BLIGHT_START_MS - BLIGHT_CLOSED_MS);
+  return BLIGHT_MAX_RADIUS + (BLIGHT_MIN_RADIUS - BLIGHT_MAX_RADIUS) * t;
+}
+
 export const P1_SPAWN: Vec2 = { x: SAFE_ZONE, y: ARENA_HEIGHT - SAFE_ZONE };
 export const P2_SPAWN: Vec2 = { x: ARENA_WIDTH - SAFE_ZONE, y: SAFE_ZONE };
 

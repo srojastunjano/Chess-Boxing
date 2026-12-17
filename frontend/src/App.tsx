@@ -130,6 +130,7 @@ export function App() {
                   gunState={game.gunState}
                   coverHp={game.coverHp}
                   projectiles={game.projectiles}
+                  blightRadius={game.blightRadius}
                   playerColor={myIdx === 0 ? "p1" : "p2"}
                   socket={ws}
                 />

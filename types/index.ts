@@ -44,6 +44,8 @@ export interface GameState {
   coverHp: Record<number, number>;
   /** Projectiles currently in flight (frozen during chess phases). */
   projectiles: ProjectileState[];
+  /** Radius of the safe circle around the arena center while the blight is closing in; null when there is none. */
+  blightRadius: number | null;
 }
 
 /** Server -> client 'state' payload. whiteTime/blackTime are chess clocks in ms. */

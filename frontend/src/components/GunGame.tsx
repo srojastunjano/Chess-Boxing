@@ -18,6 +18,8 @@ export interface GunGameProps {
   /** HP of breakable cover by cover id; 0 means broken. */
   coverHp: Record<number, number>;
   projectiles: readonly ProjectileState[];
+  /** Radius of the blight's safe circle; null while there is no blight. */
+  blightRadius: number | null;
   playerColor: "p1" | "p2";
   /** Sends move/shot/reload messages to the backend. */
   socket: GunInputSocket;
@@ -46,14 +48,14 @@ function useFitScale(ref: { readonly current: HTMLElement | null }): number {
   return scale;
 }
 
-export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }: GunGameProps) {
+export function GunGame({ gunState, coverHp, projectiles, blightRadius, playerColor, socket }: GunGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fitRef = useRef<HTMLDivElement>(null);
   const scale = useFitScale(fitRef);
 
   // The engine loop reads the latest server state through this ref instead of being rebuilt on every update.
-  const latest = useRef({ gunState, coverHp, projectiles });
-  latest.current = { gunState, coverHp, projectiles };
+  const latest = useRef({ gunState, coverHp, projectiles, blightRadius });
+  latest.current = { gunState, coverHp, projectiles, blightRadius };
 
   const input = useGunInput({
     socket,
@@ -94,7 +96,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
     const other = playerColor === "p1" ? "p2" : "p1";
     const sync = createScene(engine);
     engine.on("preupdate", (e) => {
-      const { gunState: g, coverHp: hp, projectiles: shots } = latest.current;
+      const { gunState: g, coverHp: hp, projectiles: shots, blightRadius: blight } = latest.current;
       sync(
         {
           me: g[playerColor],
@@ -103,6 +105,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
           playerColor,
           coverHp: hp,
           projectiles: shots,
+          blightRadius: blight,
         },
         e.elapsed,
       );
@@ -113,7 +116,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
 
   return (
     <div className="gun-game">
-      <GunHud me={me} />
+      <GunHud me={me} blightRadius={blightRadius} />
       <div ref={fitRef} style={{ display: "flex", justifyContent: "center" }}>
         <div style={{ width: ARENA_WIDTH * scale, height: ARENA_HEIGHT * scale }}>
           {/* The arena keeps its 1600x800 coordinates and is scaled with CSS, so mouse/click coordinates
