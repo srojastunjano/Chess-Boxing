@@ -2,11 +2,13 @@ import { Actor, Canvas, Circle, Color, type Engine, vec } from "excalibur";
 import { WEAPONS } from "@chess-boxing/types/weapons";
 import type { ProjectileState } from "../../../types/index";
 import { ARENA_HEIGHT, ARENA_WIDTH, COVER_MAX_HP, COVERS, SAFE_ZONE, type PlayerGunState, type Vec2 } from "./arena";
+import { needsBlightRedraw } from "./blight";
 import {
   BASE_ORIGIN,
   COVER_PAD,
   coverStage,
   drawBase,
+  drawBlight,
   drawCover,
   drawGround,
   drawPlayer,
@@ -24,13 +26,15 @@ export interface SceneView {
   playerColor: "p1" | "p2";
   coverHp: Record<number, number>;
   projectiles: readonly ProjectileState[];
+  /** Radius (px) of the safe circle while the blight is closing in; null when there is none. */
+  blightRadius: number | null;
 }
 
 /** Opponent smoothing time constant (ms) and the jump distance (px) beyond which it snaps (respawn). */
 const OPPONENT_SMOOTH_MS = 40;
 const OPPONENT_SNAP_PX = 150;
 
-const Z = { ground: 0, base: 0.5, cover: 1, projectile: 2, player: 3 };
+const Z = { ground: 0, base: 0.5, cover: 1, blight: 1.5, projectile: 2, player: 3 };
 
 function pieceOf(tier: number) {
   return (WEAPONS[tier] ?? WEAPONS[0]!).piece;
@@ -107,6 +111,27 @@ export function createScene(engine: Engine): (view: SceneView, dtMs: number) => 
     engine.add(actor);
     return { actor, sprite };
   };
+  // The blight overlay sits above ground and cover but below projectiles and players. One cached canvas is
+  // repainted (flagDirty) only when the radius has moved by a pixel or more.
+  let drawnBlight: number | null = null;
+  const blight = new Actor({
+    pos: vec(ARENA_WIDTH / 2, ARENA_HEIGHT / 2),
+    width: ARENA_WIDTH,
+    height: ARENA_HEIGHT,
+    z: Z.blight,
+  });
+  const blightGraphic = new Canvas({
+    width: ARENA_WIDTH,
+    height: ARENA_HEIGHT,
+    cache: true,
+    draw: (ctx) => {
+      if (drawnBlight !== null) drawBlight(ctx, drawnBlight);
+    },
+  });
+  blight.graphics.use(blightGraphic);
+  blight.graphics.isVisible = false;
+  engine.add(blight);
+
   const players = { p1: makePlayer("p1"), p2: makePlayer("p2") };
 
   const projectiles = new Map<number, Actor>();
@@ -138,6 +163,12 @@ export function createScene(engine: Engine): (view: SceneView, dtMs: number) => 
           actor.pos.setTo(actor.pos.x + dx * k, actor.pos.y + dy * k);
         }
       }
+    }
+
+    if (needsBlightRedraw(drawnBlight, view.blightRadius)) {
+      drawnBlight = view.blightRadius;
+      blight.graphics.isVisible = drawnBlight !== null;
+      blightGraphic.flagDirty();
     }
 
     for (const entry of covers) {

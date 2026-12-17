@@ -1,5 +1,6 @@
+import { PALETTE } from "@chess-boxing/types/palette";
 import { PLAYER_MAX_HP, WEAPONS, type Piece } from "@chess-boxing/types/weapons";
-import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_RADIUS, SAFE_ZONE, type Cover } from "./arena";
+import { ARENA_CENTER, ARENA_HEIGHT, ARENA_WIDTH, PLAYER_RADIUS, SAFE_ZONE, type Cover } from "./arena";
 
 /** Pure canvas-2D drawing helpers; game/scene.ts wraps them in Excalibur actors. */
 
@@ -91,6 +92,40 @@ export function drawBase(ctx: CanvasRenderingContext2D, side: "p1" | "p2", activ
 /** Whole seconds of base shield left (rounded up), or null when there is none to show. */
 export function baseShieldSeconds(protectionMs: number | undefined): number | null {
   return protectionMs && protectionMs > 0 ? Math.ceil(protectionMs / 1000) : null;
+}
+
+/** Width (px) of the ember glow just outside the blight edge. */
+const BLIGHT_GLOW_PX = 90;
+
+/** Ash overlay over everything outside the safe circle of `radius` around the arena centre, with an ember glow and an edge ring. */
+export function drawBlight(ctx: CanvasRenderingContext2D, radius: number): void {
+  const { x, y } = ARENA_CENTER;
+  ctx.clearRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+  // The safe circle is cut out of the full-arena rect with the even-odd rule.
+  ctx.beginPath();
+  ctx.rect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = PALETTE.blight.ashBlack;
+  ctx.fill("evenodd");
+
+  const glow = ctx.createRadialGradient(x, y, radius, x, y, radius + BLIGHT_GLOW_PX);
+  glow.addColorStop(0, PALETTE.blight.emberRed);
+  glow.addColorStop(1, "rgba(200,64,42,0)");
+  ctx.globalAlpha = 0.4;
+  ctx.fillStyle = glow;
+  ctx.fill("evenodd");
+
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = PALETTE.blight.emberRed;
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = PALETTE.blight.moltenOrange;
+  ctx.stroke();
 }
 
 function crack(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number): void {
