@@ -1,6 +1,6 @@
 import { PLAYER_MAX_HP, WEAPONS } from "@chess-boxing/types/weapons";
 import type { PlayerGunState } from "../game/arena";
-import { PIECE_GLYPH } from "../game/draw";
+import { baseShieldSeconds, PIECE_GLYPH } from "../game/draw";
 
 const finite = (n: number | null): n is number => n !== null && Number.isFinite(n);
 
@@ -9,6 +9,7 @@ export function GunHud({ me }: { me: PlayerGunState }) {
   const weapon = WEAPONS[me.weaponTier] ?? WEAPONS[0]!;
   const ammo = finite(me.ammo) ? me.ammo : "∞";
   const magazine = finite(weapon.magazine) ? weapon.magazine : "∞";
+  const shield = baseShieldSeconds(me.protectionMs);
   return (
     <div
       style={{
@@ -31,6 +32,7 @@ export function GunHud({ me }: { me: PlayerGunState }) {
         Ammo {ammo}/{magazine}
       </span>
       {me.reloading && <strong>Reloading…</strong>}
+      {shield !== null && <span>Base shield {shield}s</span>}
       <span>Kills {me.killCount}</span>
       {!me.alive && <strong>Respawning…</strong>}
     </div>

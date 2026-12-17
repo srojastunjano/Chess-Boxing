@@ -25,4 +25,6 @@ export interface PlayerGunState {
   /** Infinity (the knife) arrives as null over JSON. */
   ammo: number | null;
   reloading: boolean;
+  /** Remaining spawn protection in ms; 0 once expired. */
+  protectionMs: number;
 }
