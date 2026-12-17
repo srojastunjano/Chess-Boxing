@@ -62,6 +62,7 @@ function buildState(room: Room, match: MatchManager, me: RoomPlayer): StatePaylo
     gunState: { p1: gun(a), p2: gun(b) },
     coverHp: match.gun?.coverState() ?? {},
     projectiles: match.gun?.projectileStates() ?? [],
+    blightRadius: match.gun?.blightRadius ?? null,
   };
   return {
     ...game,

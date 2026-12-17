@@ -1,7 +1,9 @@
 import { EventEmitter } from "node:events";
 import type { Player, ProjectileState } from "../../../types/index.js";
 import {
+  ARENA_CENTER,
   BASE_PROTECTION_MS,
+  BLIGHT_DPS,
   COVERS,
   COVER_MAX_HP,
   P1_SPAWN,
@@ -68,6 +70,8 @@ export interface KillEvent {
   weaponTier: number; // killer's tier at time of kill
   killCount: number;
   win: boolean;
+  /** Set when the victim died to the blight rather than a shot; the killer is then the opponent. */
+  cause?: "blight";
 }
 export interface RespawnEvent {
   playerId: string;
@@ -84,6 +88,8 @@ export interface GunSnapshot {
   covers: Record<number, number>;
   /** Projectiles currently in flight. */
   projectiles: ProjectileState[];
+  /** Radius of the safe circle around the arena center, or null when there is no blight. */
+  blightRadius: number | null;
 }
 
 /** Rounds of a burst still to fire after the first, all from the original aim. */
@@ -108,6 +114,8 @@ interface Entry {
   lastShotAt: number;
   reloadEndsAt: number;
   burst?: PendingBurst;
+  /** Blight damage not yet applied to HP, in HP-ms (BLIGHT_DPS * ms); 1000 of it is one HP. */
+  blightDebt: number;
 }
 
 /** Gun game state: positions, weapon tiers, kills; 60Hz state broadcast via 'state' event. */
@@ -121,6 +129,7 @@ export class GunManager extends EventEmitter {
   private projectiles: Projectile[] = [];
   private nextProjectileId = 1;
   private lastStepAt = 0;
+  private blight: number | null = null;
 
   constructor(listeners: GunListeners = {}) {
     super();
@@ -161,6 +170,7 @@ export class GunManager extends EventEmitter {
         lastMoveAt: now,
         lastShotAt: -Infinity,
         reloadEndsAt: 0,
+        blightDebt: 0,
       });
     }
   }
@@ -178,6 +188,16 @@ export class GunManager extends EventEmitter {
   /** Projectiles in flight, as sent to clients. */
   projectileStates(): ProjectileState[] {
     return this.projectiles.map((p) => ({ id: p.id, x: p.pos.x, y: p.pos.y, weaponTier: p.weaponTier }));
+  }
+
+  /** Radius of the safe circle around the arena center, or null when there is no blight. */
+  get blightRadius(): number | null {
+    return this.blight;
+  }
+
+  /** Set (or clear, with null) the blight; while set, players outside the circle lose BLIGHT_DPS HP per second of step time. */
+  setBlightRadius(radius: number | null): void {
+    this.blight = radius;
   }
 
   getState(id: string): PlayerGunState | undefined {
@@ -296,6 +316,27 @@ export class GunManager extends EventEmitter {
     if (this.ended) return;
     if (this.projectiles.length > 0) this.projectiles = this.advance(this.projectiles, dt, now, 0);
     this.fireBursts(now);
+    this.applyBlight(dt, now);
+  }
+
+  /**
+   * Damage every living player outside the blight circle for `dtMs` of gun time, ignoring spawn protection.
+   * Fractions of HP carry over so the rate is exact. A death counts as a kill for the opponent but never wins.
+   */
+  private applyBlight(dtMs: number, now: number): void {
+    if (this.blight === null) return;
+    for (const victim of this.entries.values()) {
+      if (this.ended) return;
+      const { x, y } = victim.state.position;
+      if (!victim.state.alive || Math.hypot(x - ARENA_CENTER.x, y - ARENA_CENTER.y) <= this.blight) continue;
+      victim.blightDebt += dtMs * BLIGHT_DPS;
+      const hp = Math.floor(victim.blightDebt / 1000);
+      if (hp <= 0) continue;
+      victim.blightDebt -= hp * 1000;
+      if (!applyDamage(victim.state, hp)) continue;
+      const killer = [...this.entries.values()].find((e) => e !== victim);
+      if (killer) this.applyKill(killer, victim, false, now, "blight");
+    }
   }
 
   /**
@@ -359,6 +400,7 @@ export class GunManager extends EventEmitter {
       players,
       covers: this.coverState(),
       projectiles: this.projectileStates(),
+      blightRadius: this.blight,
     } satisfies GunSnapshot);
   }
 
@@ -451,7 +493,12 @@ export class GunManager extends EventEmitter {
       } satisfies HitEvent);
       return;
     }
+    this.applyKill(shooter, target, canWin, now);
+  }
 
+  /** A killed target: advance the killer, refill their magazine, and respawn the victim unless the kill wins. */
+  private applyKill(shooter: Entry, target: Entry, canWin: boolean, now: number, cause?: "blight"): void {
+    const shooterId = shooter.player.id;
     const win = canWin && isKnifeKill(shooter.player);
     const weaponTier = shooter.player.weaponTier;
     advanceWeapon(shooter.player);
@@ -465,6 +512,7 @@ export class GunManager extends EventEmitter {
       weaponTier,
       killCount: shooter.player.kills,
       win,
+      ...(cause && { cause }),
     } satisfies KillEvent);
 
     if (win) {
@@ -472,6 +520,7 @@ export class GunManager extends EventEmitter {
       return;
     }
     respawnPlayer(target.player);
+    target.blightDebt = 0;
     target.protectionEndsAt = now + BASE_PROTECTION_MS;
     this.refillMagazine(target);
     target.history = [{ t: now, pos: { ...target.state.position } }];

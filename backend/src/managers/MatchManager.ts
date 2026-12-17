@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Phase, Player } from "../../../types/index.js";
+import { blightRadius } from "@chess-boxing/types/arena";
 import type { Vec2 } from "../services/GunGameService.js";
 import { ChessManager, type Color } from "./ChessManager.js";
 import { GunManager, type KillEvent } from "./GunManager.js";
@@ -123,6 +124,7 @@ export class MatchManager extends EventEmitter {
       this.switchPhase();
     }
     this.phaseTimeMs -= dt;
+    this.gun?.setBlightRadius(this.phase === "gun" ? blightRadius(this.phaseTimeMs) : null);
   }
 
   /** Chess move from a player; only legal in the chess phase. */
@@ -198,6 +200,7 @@ export class MatchManager extends EventEmitter {
       this.gun.start(this.now()); // resume gun state broadcast and projectile flight
     } else {
       this.gun.stop(); // freeze gun: no broadcasts, positions kept
+      this.gun.setBlightRadius(null);
       this.phase = "chess";
       this.chess.start(); // resume clock from now (frozen time not charged)
     }
