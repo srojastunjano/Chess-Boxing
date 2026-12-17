@@ -28,7 +28,7 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Paints the 1600x800 ground (world orientation) into `ctx`. */
+/** Paints the arena ground (world orientation) into `ctx`. */
 export function paintGround(ctx: CanvasRenderingContext2D): void {
   const n = makeNoise(GROUND_SEED + 7);
   const field = new Float32Array(GW * GH);
