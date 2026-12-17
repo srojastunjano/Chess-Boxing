@@ -16,11 +16,11 @@ const PISTOL = WEAPONS[0]!;
 const SMG_TIER = 4;
 const DOUBLE_BARREL_TIER = 6;
 
-const TREE = COVERS.find((c) => c.kind === "tree" && c.x === 400 && c.y === 60)!; // 400..460 x 60..120
-const WALL = COVERS.find((c) => c.kind === "wall" && c.x === 330 && c.y === 300)!; // 330..362 x 300..500
+const TREE = COVERS.find((c) => c.kind === "tree" && c.x === 420 && c.y === 520)!; // 420..480 x 520..580
+const WALL = COVERS.find((c) => c.kind === "wall" && c.x === 400 && c.y === 220)!; // 400..428 x 220..380
 
-// Open ground on y=250 between x=200 and x=400 (same lane as damage.test.ts).
-function setup(tier = 0, a: Vec2 = { x: 200, y: 250 }, b: Vec2 = { x: 400, y: 250 }) {
+// Open ground on y=180 between x=200 and x=400 (same lane as damage.test.ts).
+function setup(tier = 0, a: Vec2 = { x: 200, y: 180 }, b: Vec2 = { x: 400, y: 180 }) {
   const m = new GunManager();
   const pa = mk("a", tier);
   m.setPlayers(pa, mk("b"), a, b, 0);
@@ -62,66 +62,66 @@ test("spawnProjectiles: the Double-Barrel fires 3 pellets spread evenly across s
 });
 
 test("stepProjectile: a free projectile advances by speed x dt and keeps flying", () => {
-  const r = stepProjectile(bullet({ x: 100, y: 250 }, { x: 900, y: 0 }), 100, [], []);
+  const r = stepProjectile(bullet({ x: 100, y: 180 }, { x: 900, y: 0 }), 100, [], []);
   assert.equal(r.end, undefined);
   assert.ok(Math.abs(r.projectile.pos.x - 190) < 1e-9);
   assert.ok(Math.abs(r.projectile.traveled - 90) < 1e-9);
 });
 
 test("stepProjectile: ends at the arena edge", () => {
-  const r = stepProjectile(bullet({ x: 100, y: 250 }, { x: -900, y: 0 }), 1000, [], []);
+  const r = stepProjectile(bullet({ x: 100, y: 180 }, { x: -900, y: 0 }), 1000, [], []);
   assert.deepEqual(r.end, { kind: "edge" });
   assert.ok(Math.abs(r.projectile.pos.x) < 1e-9);
-  const east = stepProjectile(bullet({ x: ARENA_WIDTH - 50, y: 250 }, { x: 900, y: 0 }), 1000, [], []);
+  const east = stepProjectile(bullet({ x: ARENA_WIDTH - 50, y: 180 }, { x: 900, y: 0 }), 1000, [], []);
   assert.deepEqual(east.end, { kind: "edge" });
 });
 
 test("stepProjectile: expires after its range", () => {
-  const r = stepProjectile(bullet({ x: 100, y: 250 }, { x: 900, y: 0 }), 10_000, [], []);
+  const r = stepProjectile(bullet({ x: 100, y: 180 }, { x: 900, y: 0 }), 10_000, [], []);
   assert.deepEqual(r.end, { kind: "range" });
   assert.ok(Math.abs(r.projectile.traveled - PISTOL.range) < 1e-9);
   assert.ok(Math.abs(r.projectile.pos.x - (100 + PISTOL.range)) < 1e-9);
 });
 
 test("stepProjectile: ignores its owner and targets in a safe zone", () => {
-  const owner = { id: "a", pos: { x: 150, y: 250 } };
-  assert.equal(stepProjectile(bullet({ x: 100, y: 250 }, { x: 900, y: 0 }), 100, [], [owner]).end, undefined);
+  const owner = { id: "a", pos: { x: 150, y: 180 } };
+  assert.equal(stepProjectile(bullet({ x: 100, y: 180 }, { x: 900, y: 0 }), 100, [], [owner]).end, undefined);
   // P1 corner safe zone: x <= 40 and y >= 760.
-  const safe = { id: "b", pos: { x: 30, y: 780 } };
-  const r = stepProjectile(bullet({ x: 100, y: 780 }, { x: -900, y: 0 }), 1000, [], [safe]);
+  const safe = { id: "b", pos: { x: 30, y: 620 } };
+  const r = stepProjectile(bullet({ x: 100, y: 620 }, { x: -900, y: 0 }), 1000, [], [safe]);
   assert.deepEqual(r.end, { kind: "edge" });
-  const exposed = { id: "b", pos: { x: 60, y: 780 } };
-  assert.deepEqual(stepProjectile(bullet({ x: 100, y: 780 }, { x: -900, y: 0 }), 1000, [], [exposed]).end, {
+  const exposed = { id: "b", pos: { x: 60, y: 620 } };
+  assert.deepEqual(stepProjectile(bullet({ x: 100, y: 620 }, { x: -900, y: 0 }), 1000, [], [exposed]).end, {
     kind: "player",
     targetId: "b",
   });
 });
 
-test("stepProjectile: a 2000 px/s SMG projectile cannot tunnel through a 32 px wall", () => {
+test("stepProjectile: a 2000 px/s SMG projectile cannot tunnel through a 28 px wall", () => {
   const speed = WEAPONS[SMG_TIER]!.projectileSpeed!;
   assert.equal(speed, 2000);
-  // One huge step crossing the wall (x 330..362) many times over.
-  const big = stepProjectile(bullet({ x: 300, y: 420 }, { x: speed, y: 0 }, SMG_TIER), 400, COVERS, []);
+  // One huge step crossing the wall (x 400..428) many times over.
+  const big = stepProjectile(bullet({ x: 370, y: 360 }, { x: speed, y: 0 }, SMG_TIER), 400, COVERS, []);
   assert.deepEqual(big.end, { kind: "cover", cover: WALL });
-  assert.ok(Math.abs(big.projectile.pos.x - 330) < 1e-9);
+  assert.ok(Math.abs(big.projectile.pos.x - 400) < 1e-9);
   // Frame-sized steps, including one that lands inside the wall's x range.
   for (const dt of [16, 17, 33, 50]) {
-    let p = bullet({ x: 300, y: 420 }, { x: speed, y: 0 }, SMG_TIER);
+    let p = bullet({ x: 370, y: 360 }, { x: speed, y: 0 }, SMG_TIER);
     let end;
     for (let i = 0; i < 10 && !end; i++) ({ projectile: p, end } = stepProjectile(p, dt, COVERS, []));
     assert.equal(end?.kind, "cover", `dt=${dt}`);
-    assert.ok(p.pos.x <= 330 + 1e-9);
+    assert.ok(p.pos.x <= 400 + 1e-9);
   }
 });
 
 test("stepProjectile: a fast projectile cannot tunnel through a player either", () => {
   const speed = WEAPONS[SMG_TIER]!.projectileSpeed!;
-  const target = { id: "b", pos: { x: 200, y: 250 } };
-  const r = stepProjectile(bullet({ x: 100, y: 250 }, { x: speed, y: 0 }, SMG_TIER), 100, [], [target]);
+  const target = { id: "b", pos: { x: 200, y: 180 } };
+  const r = stepProjectile(bullet({ x: 100, y: 180 }, { x: speed, y: 0 }, SMG_TIER), 100, [], [target]);
   assert.deepEqual(r.end, { kind: "player", targetId: "b" });
   assert.ok(Math.abs(r.projectile.pos.x - (200 - PLAYER_RADIUS)) < 1e-9);
   // Grazing past the edge of the circle misses.
-  const miss = stepProjectile(bullet({ x: 100, y: 250 + PLAYER_RADIUS + 1 }, { x: speed, y: 0 }, SMG_TIER), 100, [], [target]);
+  const miss = stepProjectile(bullet({ x: 100, y: 180 + PLAYER_RADIUS + 1 }, { x: speed, y: 0 }, SMG_TIER), 100, [], [target]);
   assert.equal(miss.end, undefined);
 });
 
@@ -139,7 +139,7 @@ test("a pistol shot does not hit instantly; it hits a target in a clear lane for
 });
 
 test("a projectile stops at a wall and never reaches the target behind it", () => {
-  const { m } = setup(0, { x: 290, y: 420 }, { x: 400, y: 420 });
+  const { m } = setup(0, { x: 360, y: 360 }, { x: 450, y: 360 });
   assert.equal(m.handleShot("a", EAST, 0, 1000), true);
   m.step(1000 + 500);
   assert.equal(m.getState("b")!.hp, 100);
@@ -157,7 +157,7 @@ test("a projectile that leaves the arena is removed", () => {
 });
 
 test("a projectile damages a tree (40 to 30) and disappears", () => {
-  const { m } = setup(0, { x: 300, y: 90 }, { x: 560, y: 90 });
+  const { m } = setup(0, { x: 320, y: 550 }, { x: 580, y: 550 });
   const events: CoverHitEvent[] = [];
   m.on("coverHit", (e: CoverHitEvent) => events.push(e));
   m.handleShot("a", EAST, 0, 1000);
@@ -170,17 +170,17 @@ test("a projectile damages a tree (40 to 30) and disappears", () => {
 });
 
 test("a projectile expires after its range without hitting anything", () => {
-  const { m } = setup(0, { x: 1500, y: 780 }, { x: 100, y: 100 });
+  const { m } = setup(0, { x: 1200, y: 620 }, { x: 100, y: 300 });
   m.handleShot("a", WEST, 0, 1000);
   m.step(1000 + 500);
   assert.equal(m.projectileStates().length, 1);
-  assert.ok(Math.abs(m.projectileStates()[0]!.x - (1500 - 450)) < 1e-9);
-  m.step(1000 + 1500); // pistol range 900 px at 900 px/s: gone after 1 s (the lane along y=780 to x=600 is clear)
+  assert.ok(Math.abs(m.projectileStates()[0]!.x - (1200 - 450)) < 1e-9);
+  m.step(1000 + 1500); // pistol range 900 px at 900 px/s: gone after 1 s (the lane along y=620 to x=300 is clear)
   assert.equal(m.projectileStates().length, 0);
 });
 
 test("a projectile ignores its owner and a target in a safe zone", () => {
-  const { m } = setup(0, { x: 100, y: 780 }, { x: 30, y: 780 }); // b is in the corner safe zone
+  const { m } = setup(0, { x: 100, y: 620 }, { x: 30, y: 620 }); // b is in the corner safe zone
   m.handleShot("a", WEST, 0, 1000);
   m.step(1000 + 500);
   assert.equal(m.getState("b")!.hp, 100);
@@ -195,17 +195,17 @@ test("handleShot returns true for an accepted projectile shot even when it will 
 });
 
 test("latency fast-forwards a new projectile: it spawns ahead of the shooter, capped at 200 ms", () => {
-  const { m } = setup(0, { x: 200, y: 250 }, { x: 400, y: 400 });
+  const { m } = setup(0, { x: 200, y: 180 }, { x: 400, y: 400 });
   m.handleShot("a", EAST, 100, 1000);
   assert.ok(Math.abs(m.projectileStates()[0]!.x - (200 + 90)) < 1e-9);
 
-  const capped = setup(0, { x: 200, y: 250 }, { x: 400, y: 400 }).m;
+  const capped = setup(0, { x: 200, y: 180 }, { x: 400, y: 400 }).m;
   capped.handleShot("a", EAST, 5000, 1000); // clamped to MAX_REWIND_MS = 200
   assert.ok(Math.abs(capped.projectileStates()[0]!.x - (200 + 180)) < 1e-9);
 });
 
 test("latency fast-forward can hit a close target immediately", () => {
-  const { m } = setup(0, { x: 200, y: 250 }, { x: 300, y: 250 });
+  const { m } = setup(0, { x: 200, y: 180 }, { x: 300, y: 180 });
   m.handleShot("a", EAST, 150, 1000); // 135 px of catch-up flight reaches b at x=284
   assert.equal(m.getState("b")!.hp, 90);
   assert.equal(m.projectileStates().length, 0);
@@ -223,7 +223,7 @@ test("a projectile kill advances the owner and respawns the victim", () => {
   assert.equal(a.weaponTier, 1);
   assert.equal(a.kills, 1);
   assert.equal(m.getState("b")!.hp, 100);
-  assert.deepEqual(m.getState("b")!.position, { x: 400, y: 250 });
+  assert.deepEqual(m.getState("b")!.position, { x: 400, y: 180 });
 });
 
 test("a projectile kill never wins, even if the owner reached the knife tier while it flew", () => {
@@ -236,11 +236,11 @@ test("a projectile kill never wins, even if the owner reached the knife tier whi
   m.step(1500);
   assert.equal(kills.length, 1);
   assert.equal(kills[0]!.win, false);
-  assert.notEqual(m.handleMove("a", { x: 210, y: 250 }, 1600), undefined);
+  assert.notEqual(m.handleMove("a", { x: 210, y: 180 }, 1600), undefined);
 });
 
 test("the Double-Barrel fires 3 projectiles that each deal damage", () => {
-  const { m } = setup(DOUBLE_BARREL_TIER, { x: 200, y: 250 }, { x: 300, y: 250 });
+  const { m } = setup(DOUBLE_BARREL_TIER, { x: 200, y: 180 }, { x: 300, y: 180 });
   m.handleShot("a", EAST, 0, 1000);
   assert.equal(m.projectileStates().length, 3);
   m.step(1500);
@@ -255,7 +255,7 @@ test("the Laser Gun stays hitscan and the knife stays melee", () => {
   assert.equal(laser.getState("b")!.hp, 88);
   assert.equal(laser.projectileStates().length, 0);
 
-  const { m: knife } = setup(MAX_WEAPON_TIER, { x: 200, y: 250 }, { x: 230, y: 250 });
+  const { m: knife } = setup(MAX_WEAPON_TIER, { x: 200, y: 180 }, { x: 230, y: 180 });
   assert.equal(knife.handleShot("a", EAST, 0, 1000), true);
   assert.equal(knife.projectileStates().length, 0);
   assert.equal(knife.getState("b")!.hp, 0);
@@ -268,7 +268,7 @@ test("state snapshot includes projectiles", () => {
   m.on("state", (s: GunSnapshot) => (snap = s));
   m.tick(1050);
   assert.equal(snap!.projectiles.length, 1);
-  assert.deepEqual(snap!.projectiles[0], { id: 1, x: 245, y: 250, weaponTier: 0 } satisfies ProjectileState);
+  assert.deepEqual(snap!.projectiles[0], { id: 1, x: 245, y: 180, weaponTier: 0 } satisfies ProjectileState);
 });
 
 test("projectiles do not move during a chess phase and resume in the next gun phase", () => {
@@ -276,7 +276,7 @@ test("projectiles do not move during a chess phase and resume in the next gun ph
   const m = new MatchManager({}, () => t);
   m.startMatch(mk("a"), mk("b"));
   const gun = m.gun!;
-  gun.getState("a")!.position = { x: 200, y: 250 };
+  gun.getState("a")!.position = { x: 200, y: 180 };
   gun.getState("b")!.position = { x: 400, y: 400 };
 
   t += PHASE_MS;

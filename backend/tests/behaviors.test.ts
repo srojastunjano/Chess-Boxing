@@ -16,8 +16,9 @@ const BURST = 7;
 const GRENADE = 13;
 const BAZOOKA = 14;
 
-const TREE = COVERS.find((c) => c.kind === "tree" && c.x === 400 && c.y === 60)!; // 400..460 x 60..120
-const WALL = COVERS.find((c) => c.kind === "wall" && c.x === 330 && c.y === 300)!; // 330..362 x 300..500
+const TREE = COVERS.find((c) => c.kind === "tree" && c.x === 420 && c.y === 520)!; // 420..480 x 520..580
+const MID_TREE = COVERS.find((c) => c.kind === "tree" && c.x === 470 && c.y === 300)!; // 470..526 x 300..356
+const WALL = COVERS.find((c) => c.kind === "wall" && c.x === 400 && c.y === 220)!; // 400..428 x 220..380
 
 function setup(tier: number, a: Vec2, b: Vec2) {
   const m = new GunManager();
@@ -48,36 +49,36 @@ test("spawnProjectiles: bounces left come from the weapon", () => {
 });
 
 test("Boing Blaster reflects off a wall and keeps flying with the rest of the step", () => {
-  // 100 ms at 700 px/s = 70 px: 30 px to the wall at x=330, then 40 px back.
-  const r = stepProjectile(bullet({ x: 300, y: 420 }, { x: 700, y: 0 }, BLASTER), 100, COVERS, []);
+  // 100 ms at 700 px/s = 70 px: 30 px to the wall at x=400, then 40 px back.
+  const r = stepProjectile(bullet({ x: 370, y: 360 }, { x: 700, y: 0 }, BLASTER), 100, COVERS, []);
   assert.equal(r.end, undefined);
-  near(r.projectile.pos.x, 290);
-  near(r.projectile.pos.y, 420);
+  near(r.projectile.pos.x, 360);
+  near(r.projectile.pos.y, 360);
   assert.ok(r.projectile.vel.x < 0);
   assert.equal(r.projectile.bouncesLeft, 2);
   near(r.projectile.traveled, 70, 1e-6); // range keeps accumulating across bounces
 });
 
 test("a bounce reflects only the component along the face normal", () => {
-  // Heading (400, 300) hits the wall's west face at (330, 422.5) after 75 ms; 25 ms remain: 10 px west, 7.5 px south.
-  const r = stepProjectile(bullet({ x: 300, y: 400 }, { x: 400, y: 300 }, BLASTER), 100, COVERS, []);
+  // Heading (400, 300) hits the wall's west face at (400, 362.5) after 75 ms; 25 ms remain: 10 px west, 7.5 px south.
+  const r = stepProjectile(bullet({ x: 370, y: 340 }, { x: 400, y: 300 }, BLASTER), 100, COVERS, []);
   assert.equal(r.end, undefined);
-  near(r.projectile.pos.x, 320);
-  near(r.projectile.pos.y, 430);
+  near(r.projectile.pos.x, 390);
+  near(r.projectile.pos.y, 370);
   near(r.projectile.vel.x, -400, 1e-6);
   near(r.projectile.vel.y, 300, 1e-6);
 });
 
 test("hitting a wall corner reflects both components", () => {
-  // (500, 500) from (300, 270) reaches the corner (330, 300) of the wall exactly.
-  const r = stepProjectile(bullet({ x: 300, y: 270 }, { x: 500, y: 500 }, BLASTER), 100, COVERS, []);
+  // (500, 500) from (370, 190) reaches the corner (400, 220) of the wall exactly.
+  const r = stepProjectile(bullet({ x: 370, y: 190 }, { x: 500, y: 500 }, BLASTER), 100, COVERS, []);
   assert.equal(r.end, undefined);
   assert.ok(r.projectile.vel.x < 0 && r.projectile.vel.y < 0);
   assert.equal(r.projectile.bouncesLeft, 2);
 });
 
 test("Boing Blaster reflects off the arena edge, vertical and horizontal", () => {
-  const west = stepProjectile(bullet({ x: 100, y: 250 }, { x: -700, y: 0 }, BLASTER), 200, [], []);
+  const west = stepProjectile(bullet({ x: 100, y: 180 }, { x: -700, y: 0 }, BLASTER), 200, [], []);
   assert.equal(west.end, undefined);
   near(west.projectile.pos.x, 40);
   assert.ok(west.projectile.vel.x > 0);
@@ -96,13 +97,13 @@ test("a bounced projectile in a corner of the arena reflects both axes", () => {
 });
 
 test("a Boing Blaster projectile dies once its bounces are used", () => {
-  // Up 100 px to the edge (the only bounce), then 800 px down to the floor: it ends there.
+  // Up 100 px to the edge (the only bounce), then 640 px down to the floor: it ends there.
   const r = stepProjectile(bullet({ x: 800, y: 100 }, { x: 0, y: -700 }, BLASTER, 1), 5000, [], []);
   assert.deepEqual(r.end, { kind: "edge" });
-  near(r.projectile.pos.y, 800, 1e-6);
+  near(r.projectile.pos.y, 640, 1e-6);
   assert.equal(r.projectile.bouncesLeft, 0);
   // With none left it dies on the very first wall.
-  const dead = stepProjectile(bullet({ x: 300, y: 420 }, { x: 700, y: 0 }, BLASTER, 0), 100, COVERS, []);
+  const dead = stepProjectile(bullet({ x: 370, y: 360 }, { x: 700, y: 0 }, BLASTER, 0), 100, COVERS, []);
   assert.deepEqual(dead.end, { kind: "cover", cover: WALL });
 });
 
@@ -113,17 +114,17 @@ test("a bouncing projectile still ends at the end of its range", () => {
 });
 
 test("weapons without bounces still die on walls and the edge", () => {
-  const wall = stepProjectile(bullet({ x: 300, y: 420 }, { x: 900, y: 0 }, 0), 100, COVERS, []);
+  const wall = stepProjectile(bullet({ x: 370, y: 360 }, { x: 900, y: 0 }, 0), 100, COVERS, []);
   assert.deepEqual(wall.end, { kind: "cover", cover: WALL });
-  const edge = stepProjectile(bullet({ x: 100, y: 250 }, { x: -900, y: 0 }, 0), 1000, [], []);
+  const edge = stepProjectile(bullet({ x: 100, y: 180 }, { x: -900, y: 0 }, 0), 1000, [], []);
   assert.deepEqual(edge.end, { kind: "edge" });
 });
 
 test("a tree absorbs a Boing Blaster shot: it is damaged and the shot does not bounce", () => {
-  const r = stepProjectile(bullet({ x: 300, y: 90 }, { x: 700, y: 0 }, BLASTER), 1000, COVERS, []);
+  const r = stepProjectile(bullet({ x: 320, y: 550 }, { x: 700, y: 0 }, BLASTER), 1000, COVERS, []);
   assert.deepEqual(r.end, { kind: "cover", cover: TREE });
 
-  const { m } = setup(BLASTER, { x: 300, y: 90 }, { x: 560, y: 90 });
+  const { m } = setup(BLASTER, { x: 320, y: 550 }, { x: 580, y: 550 });
   m.handleShot("a", EAST, 0, 1000);
   m.step(2500);
   assert.equal(m.coverState()[TREE.id], 40 - WEAPONS[BLASTER]!.damage);
@@ -132,8 +133,8 @@ test("a tree absorbs a Boing Blaster shot: it is damaged and the shot does not b
 });
 
 test("a Boing Blaster shot can hit the target after bouncing off a wall", () => {
-  // Heading (4, 3) from (300, 400) bounces off the wall at (330, 422.5) and passes through (250, 482.5).
-  const { m } = setup(BLASTER, { x: 300, y: 400 }, { x: 250, y: 482.5 });
+  // Heading (4, 3) from (370, 340) bounces off the wall at (400, 362.5) and passes through (320, 422.5).
+  const { m } = setup(BLASTER, { x: 370, y: 340 }, { x: 320, y: 422.5 });
   assert.equal(m.handleShot("a", { x: 4, y: 3 }, 0, 1000), true);
   m.step(1000 + 800);
   assert.equal(m.getState("b")!.hp, 100 - WEAPONS[BLASTER]!.damage);
@@ -169,13 +170,13 @@ test("Boomerang follows a circle of radius speed / turn rate, whatever the step 
 });
 
 test("a curving projectile cannot pass through a wall", () => {
-  // Starting west of the wall at x 330..362, the curved path (turning towards +y) meets its west face near y=468.
+  // Starting west of the wall at x 400..428, the curved path (turning towards +y) meets its west face near y=260.
   for (const dt of [16, 50, 2000]) {
-    let p = bullet({ x: 200, y: 420 }, { x: 600, y: 0 }, BOOMERANG);
+    let p = bullet({ x: 270, y: 200 }, { x: 600, y: 0 }, BOOMERANG);
     let end;
     for (let i = 0; i < 200 && !end; i++) {
       ({ projectile: p, end } = stepProjectile(p, dt, COVERS, []));
-      assert.ok(p.pos.x <= 330 + 1e-6, `dt=${dt}`);
+      assert.ok(p.pos.x <= 400 + 1e-6, `dt=${dt}`);
     }
     assert.deepEqual(end, { kind: "cover", cover: WALL }, `dt=${dt}`);
   }
@@ -191,7 +192,7 @@ test("a curving projectile can still hit a player", () => {
 // --- Burst ---
 
 test("one Burst Rifle shot fires 3 projectiles 70 ms apart, each using a round", () => {
-  const { m } = setup(BURST, { x: 500, y: 250 }, { x: 400, y: 400 });
+  const { m } = setup(BURST, { x: 500, y: 180 }, { x: 400, y: 400 });
   const shots: ShotEvent[] = [];
   m.on("shot", (e: ShotEvent) => shots.push(e));
   const speed = WEAPONS[BURST]!.projectileSpeed!;
@@ -219,7 +220,7 @@ test("one Burst Rifle shot fires 3 projectiles 70 ms apart, each using a round",
 });
 
 test("a burst is gated by the fire interval like any shot", () => {
-  const { m } = setup(BURST, { x: 200, y: 250 }, { x: 400, y: 400 });
+  const { m } = setup(BURST, { x: 200, y: 180 }, { x: 400, y: 400 });
   assert.equal(m.handleShot("a", EAST, 0, 1000), true);
   assert.equal(m.handleShot("a", EAST, 0, 1200), false);
   assert.equal(m.handleShot("a", EAST, 0, 1250), true);
@@ -228,7 +229,7 @@ test("a burst is gated by the fire interval like any shot", () => {
 });
 
 test("a magazine that runs out mid-burst drops the remaining rounds and reloads", () => {
-  const { m } = setup(BURST, { x: 500, y: 250 }, { x: 400, y: 400 });
+  const { m } = setup(BURST, { x: 500, y: 180 }, { x: 400, y: 400 });
   const reloads: ReloadEvent[] = [];
   m.on("reload", (e: ReloadEvent) => reloads.push(e));
   m.getState("a")!.ammo = 2;
@@ -239,7 +240,7 @@ test("a magazine that runs out mid-burst drops the remaining rounds and reloads"
   assert.equal(m.getState("a")!.reloading, true);
   assert.equal(reloads.length, 1);
 
-  const last = setup(BURST, { x: 500, y: 250 }, { x: 400, y: 400 }).m;
+  const last = setup(BURST, { x: 500, y: 180 }, { x: 400, y: 400 }).m;
   last.getState("a")!.ammo = 1;
   last.handleShot("a", WEST, 0, 1000);
   last.step(1300);
@@ -247,7 +248,7 @@ test("a magazine that runs out mid-burst drops the remaining rounds and reloads"
 });
 
 test("pending burst rounds wait out a freeze instead of firing all at once", () => {
-  const { m } = setup(BURST, { x: 200, y: 250 }, { x: 400, y: 400 });
+  const { m } = setup(BURST, { x: 200, y: 180 }, { x: 400, y: 400 });
   m.handleShot("a", EAST, 0, 1000);
   m.step(1030);
   m.stop();
@@ -260,7 +261,7 @@ test("pending burst rounds wait out a freeze instead of firing all at once", () 
 });
 
 test("a kill mid-burst cancels the rest of the burst", () => {
-  const { m, a } = setup(BURST, { x: 200, y: 250 }, { x: 230, y: 250 });
+  const { m, a } = setup(BURST, { x: 200, y: 180 }, { x: 230, y: 180 });
   m.getState("b")!.hp = 10;
   m.handleShot("a", EAST, 100, 1000); // 120 px of catch-up flight reaches b at once
   assert.equal(a.weaponTier, BURST + 1);
@@ -274,8 +275,8 @@ test("a kill mid-burst cancels the rest of the burst", () => {
 const hpOf = (m: GunManager, id: string): number => m.getState(id)!.hp;
 
 test("a grenade that hits a wall near the opponent damages them, not the shooter", () => {
-  // Impact at (330, 420); the shooter stands 10 px from the wall, the opponent 51 px from the impact.
-  const { m } = setup(GRENADE, { x: 320, y: 420 }, { x: 320, y: 470 });
+  // Impact at (400, 360); the shooter stands 10 px from the wall, the opponent 51 px from the impact.
+  const { m } = setup(GRENADE, { x: 390, y: 360 }, { x: 390, y: 410 });
   m.handleShot("a", EAST, 0, 1000);
   m.step(1500);
   assert.equal(hpOf(m, "b"), 100 - WEAPONS[GRENADE]!.damage);
@@ -285,43 +286,43 @@ test("a grenade that hits a wall near the opponent damages them, not the shooter
 });
 
 test("a grenade does not damage the opponent beyond splash radius + player radius", () => {
-  // 90 + 16 = 106 px from the impact point (330, 420): b at 110 px is safe, b at 100 px is hit.
-  const far = setup(GRENADE, { x: 290, y: 420 }, { x: 300, y: 420 + 110 });
+  // 90 + 16 = 106 px from the impact point (400, 360): b at 114 px is safe, b at 103 px is hit.
+  const far = setup(GRENADE, { x: 360, y: 360 }, { x: 370, y: 360 + 110 });
   far.m.handleShot("a", EAST, 0, 1000);
   far.m.step(2000);
   assert.equal(hpOf(far.m, "b"), 100);
-  const close = setup(GRENADE, { x: 290, y: 420 }, { x: 300, y: 420 + 98 });
+  const close = setup(GRENADE, { x: 360, y: 360 }, { x: 370, y: 360 + 98 });
   close.m.handleShot("a", EAST, 0, 1000);
   close.m.step(2000);
   assert.equal(hpOf(close.m, "b"), 65);
 });
 
 test("a grenade splash damages a tree in radius once", () => {
-  // Impact on the wall at (520, 136); the tree's nearest point (460, 120) is 62 px away.
-  const { m } = setup(GRENADE, { x: 300, y: 136 }, { x: 1000, y: 700 });
+  // Impact on the wall at (400, 330); the tree's nearest point (470, 330) is 70 px away.
+  const { m } = setup(GRENADE, { x: 360, y: 330 }, { x: 1000, y: 600 });
   m.handleShot("a", EAST, 0, 1000);
   m.step(2000);
-  assert.equal(m.coverState()[TREE.id], 40 - WEAPONS[GRENADE]!.damage);
+  assert.equal(m.coverState()[MID_TREE.id], 40 - WEAPONS[GRENADE]!.damage);
   assert.equal(hpOf(m, "b"), 100);
 });
 
 test("a grenade that hits a tree directly damages it once", () => {
-  const { m } = setup(GRENADE, { x: 300, y: 90 }, { x: 1000, y: 700 });
+  const { m } = setup(GRENADE, { x: 320, y: 550 }, { x: 1000, y: 600 });
   m.handleShot("a", EAST, 0, 1000);
   m.step(2000);
   assert.equal(m.coverState()[TREE.id], 5);
 });
 
 test("a wall between the impact and the opponent blocks splash", () => {
-  // Impact at (330, 420); b is 70 px away but behind the wall (x 330..362).
-  const { m } = setup(GRENADE, { x: 290, y: 420 }, { x: 400, y: 420 });
+  // Impact at (400, 360); b is 51 px away but behind the wall (x 400..428).
+  const { m } = setup(GRENADE, { x: 360, y: 360 }, { x: 450, y: 370 });
   m.handleShot("a", EAST, 0, 1000);
   m.step(1500);
   assert.equal(hpOf(m, "b"), 100);
 });
 
 test("a grenade that hits the opponent directly damages them once, not direct plus splash", () => {
-  const { m } = setup(GRENADE, { x: 200, y: 250 }, { x: 400, y: 250 });
+  const { m } = setup(GRENADE, { x: 200, y: 180 }, { x: 400, y: 180 });
   m.handleShot("a", EAST, 0, 1000);
   m.step(1600);
   assert.equal(hpOf(m, "b"), 65);
@@ -329,34 +330,34 @@ test("a grenade that hits the opponent directly damages them once, not direct pl
 });
 
 test("splash happens when the projectile reaches the end of its range too", () => {
-  // Grenade range 800 px: it explodes at (700, 780), 80 px from b and not in b's flight path.
-  const { m } = setup(GRENADE, { x: 1500, y: 780 }, { x: 700, y: 700 });
+  // Grenade range 800 px: it explodes at (400, 620), 80 px from b and not in b's flight path.
+  const { m } = setup(GRENADE, { x: 1200, y: 620 }, { x: 400, y: 540 });
   m.handleShot("a", WEST, 0, 1000);
   m.step(3000);
   assert.equal(hpOf(m, "b"), 65);
 });
 
 test("splash does not hurt an opponent in a safe zone", () => {
-  // The grenade flies through b in the P1 safe zone and explodes on the edge at (0, 780).
-  const { m } = setup(GRENADE, { x: 200, y: 780 }, { x: 30, y: 780 });
+  // The grenade flies through b in the P1 safe zone and explodes on the edge at (0, 620).
+  const { m } = setup(GRENADE, { x: 200, y: 620 }, { x: 30, y: 620 });
   m.handleShot("a", WEST, 0, 1000);
   m.step(2000);
   assert.equal(hpOf(m, "b"), 100);
 });
 
 test("the Bazooka's smaller blast reaches 66 px but not 70", () => {
-  const near_ = setup(BAZOOKA, { x: 290, y: 420 }, { x: 320, y: 450 }); // ~32 px from the impact
+  const near_ = setup(BAZOOKA, { x: 360, y: 360 }, { x: 390, y: 390 }); // ~32 px from the impact
   near_.m.handleShot("a", EAST, 0, 1000);
   near_.m.step(2000);
   assert.equal(hpOf(near_.m, "b"), 40);
-  const far = setup(BAZOOKA, { x: 290, y: 420 }, { x: 320, y: 490 }); // ~76 px from the impact
+  const far = setup(BAZOOKA, { x: 360, y: 360 }, { x: 390, y: 430 }); // ~76 px from the impact
   far.m.handleShot("a", EAST, 0, 1000);
   far.m.step(2000);
   assert.equal(hpOf(far.m, "b"), 100);
 });
 
 test("a splash kill advances the owner's tier and never wins the match", () => {
-  const { m, a } = setup(GRENADE, { x: 290, y: 420 }, { x: 320, y: 470 });
+  const { m, a } = setup(GRENADE, { x: 360, y: 360 }, { x: 390, y: 410 });
   const kills: KillEvent[] = [];
   m.on("kill", (e: KillEvent) => kills.push(e));
   m.getState("b")!.hp = 30;
@@ -368,7 +369,7 @@ test("a splash kill advances the owner's tier and never wins the match", () => {
   assert.equal(a.kills, 1);
   assert.equal(hpOf(m, "b"), 100);
 
-  const knife = setup(GRENADE, { x: 290, y: 420 }, { x: 320, y: 470 });
+  const knife = setup(GRENADE, { x: 360, y: 360 }, { x: 390, y: 410 });
   const knifeKills: KillEvent[] = [];
   knife.m.on("kill", (e: KillEvent) => knifeKills.push(e));
   knife.m.handleShot("a", EAST, 0, 1000);
@@ -377,5 +378,5 @@ test("a splash kill advances the owner's tier and never wins the match", () => {
   knife.m.step(1500);
   assert.equal(knifeKills.length, 1);
   assert.equal(knifeKills[0]!.win, false);
-  assert.notEqual(knife.m.handleMove("a", { x: 300, y: 420 }, 1600), undefined);
+  assert.notEqual(knife.m.handleMove("a", { x: 370, y: 360 }, 1600), undefined);
 });
