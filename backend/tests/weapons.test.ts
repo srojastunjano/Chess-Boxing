@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ARENA_HEIGHT, ARENA_WIDTH } from "@chess-boxing/types/arena";
 import { MAX_WEAPON_TIER, WEAPONS, type Weapon } from "@chess-boxing/types/weapons";
 import * as gun from "../src/services/GunGameService.js";
 
@@ -109,4 +110,12 @@ test("Burst Rifle is the only burst weapon: 3 rounds 70 ms apart, and a burst fi
   assert.equal(w.burstIntervalMs, 70);
   assert.ok(w.fireIntervalMs >= (w.burstCount! - 1) * w.burstIntervalMs!);
   assert.ok(w.magazine >= w.burstCount!);
+});
+
+test("every non-melee weapon range is shorter than the arena diagonal, except the bouncing Boing Blaster", () => {
+  const diagonal = Math.hypot(ARENA_WIDTH, ARENA_HEIGHT);
+  for (const w of WEAPONS) {
+    if (w.kind === "melee" || w.bounces !== undefined) continue;
+    assert.ok(w.range < diagonal, `${w.name} range ${w.range} >= diagonal ${diagonal}`);
+  }
 });
