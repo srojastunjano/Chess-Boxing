@@ -331,6 +331,7 @@ test("server state payload includes projectiles", async () => {
     b.ws.send(JSON.stringify({ type: "join", payload: { roomCode: "PROJ01" } }));
     while (w.states.length === 0) await new Promise((r) => setTimeout(r, 10));
     assert.deepEqual((w.states.at(-1)!.payload as { projectiles: unknown }).projectiles, []);
+    assert.equal((w.states.at(-1)!.payload as { blightRadius: unknown }).blightRadius, null);
   } finally {
     w.ws.close();
     b.ws.close();
