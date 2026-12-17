@@ -175,7 +175,7 @@ test("a projectile expires after its range without hitting anything", () => {
   m.step(1000 + 500);
   assert.equal(m.projectileStates().length, 1);
   assert.ok(Math.abs(m.projectileStates()[0]!.x - (1200 - 450)) < 1e-9);
-  m.step(1000 + 1500); // pistol range 900 px at 900 px/s: gone after 1 s (the lane along y=620 to x=300 is clear)
+  m.step(1000 + 1500); // pistol range 800 px at 900 px/s: gone after ~0.9 s (the lane along y=620 to x=400 is clear)
   assert.equal(m.projectileStates().length, 0);
 });
 

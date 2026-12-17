@@ -330,8 +330,8 @@ test("a grenade that hits the opponent directly damages them once, not direct pl
 });
 
 test("splash happens when the projectile reaches the end of its range too", () => {
-  // Grenade range 800 px: it explodes at (400, 620), 80 px from b and not in b's flight path.
-  const { m } = setup(GRENADE, { x: 1200, y: 620 }, { x: 400, y: 540 });
+  // Grenade range 700 px: it explodes at (500, 620), 80 px from b and not in b's flight path.
+  const { m } = setup(GRENADE, { x: 1200, y: 620 }, { x: 500, y: 540 });
   m.handleShot("a", WEST, 0, 1000);
   m.step(3000);
   assert.equal(hpOf(m, "b"), 65);

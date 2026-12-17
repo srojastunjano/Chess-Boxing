@@ -86,9 +86,9 @@ test("a miss that hits breakable cover along the ray damages it", () => {
 });
 
 test("cover beyond weapon range is not damaged", () => {
-  // Pistol range is 900; the neutral-corner tree (x 90..154) is 906 px west of the shooter along y=140.
+  // Pistol range is 800; the neutral-corner tree (x 90..154) is 806 px west of the shooter along y=140.
   const corner = COVERS.find((c) => c.kind === "tree" && c.x === 90 && c.y === 90)!;
-  const { m, events } = setup(0, { x: 1060, y: 140 }, { x: 1100, y: 420 });
+  const { m, events } = setup(0, { x: 960, y: 140 }, { x: 1100, y: 420 });
   assert.equal(m.handleShot("a", { x: -1, y: 0 }, 0, 10), true);
   m.step(3000); // far longer than the round's flight time
   assert.equal(m.coverState()[corner.id], 40);
