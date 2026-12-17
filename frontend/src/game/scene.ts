@@ -1,10 +1,12 @@
 import { Actor, Canvas, Circle, Color, type Engine, vec } from "excalibur";
 import { WEAPONS } from "@chess-boxing/types/weapons";
 import type { ProjectileState } from "../../../types/index";
-import { ARENA_HEIGHT, ARENA_WIDTH, COVER_MAX_HP, COVERS, type PlayerGunState, type Vec2 } from "./arena";
+import { ARENA_HEIGHT, ARENA_WIDTH, COVER_MAX_HP, COVERS, SAFE_ZONE, type PlayerGunState, type Vec2 } from "./arena";
 import {
+  BASE_ORIGIN,
   COVER_PAD,
   coverStage,
+  drawBase,
   drawCover,
   drawGround,
   drawPlayer,
@@ -28,7 +30,7 @@ export interface SceneView {
 const OPPONENT_SMOOTH_MS = 40;
 const OPPONENT_SNAP_PX = 150;
 
-const Z = { ground: 0, cover: 1, projectile: 2, player: 3 };
+const Z = { ground: 0, base: 0.5, cover: 1, projectile: 2, player: 3 };
 
 function pieceOf(tier: number) {
   return (WEAPONS[tier] ?? WEAPONS[0]!).piece;
@@ -44,6 +46,23 @@ export function createScene(engine: Engine): (view: SceneView, dtMs: number) => 
   });
   ground.graphics.use(new Canvas({ width: ARENA_WIDTH, height: ARENA_HEIGHT, cache: true, draw: drawGround }));
   engine.add(ground);
+
+  // Each base square is drawn bright while its owner's spawn protection runs and dimmed after.
+  const makeBase = (side: "p1" | "p2") => {
+    const actor = new Actor({
+      pos: vec(BASE_ORIGIN[side].x + SAFE_ZONE / 2, BASE_ORIGIN[side].y + SAFE_ZONE / 2),
+      width: SAFE_ZONE,
+      height: SAFE_ZONE,
+      z: Z.base,
+    });
+    const graphic = (active: boolean) =>
+      new Canvas({ width: SAFE_ZONE, height: SAFE_ZONE, cache: true, draw: (ctx) => drawBase(ctx, side, active) });
+    const looks = { active: graphic(true), dimmed: graphic(false) };
+    actor.graphics.use(looks.dimmed);
+    engine.add(actor);
+    return { actor, looks, active: false };
+  };
+  const bases = { p1: makeBase("p1"), p2: makeBase("p2") };
 
   // Breakable cover is redrawn per damage stage; each stage's graphic is built once, on first use.
   const covers = COVERS.map((c) => {
@@ -101,6 +120,12 @@ export function createScene(engine: Engine): (view: SceneView, dtMs: number) => 
       sprite.hp = state.hp;
       sprite.isMe = isMe;
       actor.graphics.isVisible = state.alive;
+      const base = bases[side];
+      const active = (state.protectionMs ?? 0) > 0;
+      if (active !== base.active) {
+        base.active = active;
+        base.actor.graphics.use(active ? base.looks.active : base.looks.dimmed);
+      }
       if (isMe) {
         actor.pos.setTo(view.myPosition.x, view.myPosition.y);
       } else {

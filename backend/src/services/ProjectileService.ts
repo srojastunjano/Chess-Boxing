@@ -1,6 +1,6 @@
 import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_RADIUS, firstCoverHit, type Cover, type Vec2 } from "@chess-boxing/types/arena";
 import { WEAPONS } from "@chess-boxing/types/weapons";
-import { isInSafeZone } from "./GunGameService.js";
+import { isInOwnBase } from "./GunGameService.js";
 
 /** A server-side projectile in flight. `vel` is in px/s; `traveled` is the distance flown so far, px. */
 export interface Projectile {
@@ -18,6 +18,8 @@ export interface Projectile {
 export interface ProjectileTarget {
   id: string;
   pos: Vec2;
+  /** The target's base while its spawn protection is active; it is immune inside it. */
+  protectedBase?: Vec2;
 }
 
 /** Why a projectile stopped moving this step. */
@@ -117,8 +119,8 @@ function bounce(p: Projectile, end: ProjectileEnd): Projectile | undefined {
 
 /**
  * Fly `dist` px along the current heading (plus any bounces) and find the first thing met on each swept
- * leg: intact cover, a target (swept circle of PLAYER_RADIUS; the owner and targets in a safe zone are
- * ignored), the arena edge, or the end of its range. Collisions are solved on the whole leg, not by
+ * leg: intact cover, a target (swept circle of PLAYER_RADIUS; the owner and protected targets inside
+ * their base are ignored), the arena edge, or the end of its range. Collisions are solved on the whole leg, not by
  * sampling, so fast projectiles cannot tunnel through thin walls or a player.
  */
 function flyStraight(
@@ -149,7 +151,7 @@ function flyStraight(
     if (cover) consider(cover.t, { kind: "cover", cover: cover.cover });
     consider(edgeDistance(cur.pos, dir), { kind: "edge" });
     for (const target of targets) {
-      if (target.id === cur.ownerId || isInSafeZone(target.pos)) continue;
+      if (target.id === cur.ownerId || (target.protectedBase && isInOwnBase(target.pos, target.protectedBase))) continue;
       consider(circleHitDistance(cur.pos, dir, target.pos, PLAYER_RADIUS), { kind: "player", targetId: target.id });
     }
     if (!end && left >= remaining) end = { kind: "range" };

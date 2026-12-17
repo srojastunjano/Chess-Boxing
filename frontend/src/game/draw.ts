@@ -40,7 +40,7 @@ function mulberry32(seed: number): () => number {
 
 const GROUND_PATCHES = ["rgba(40,80,30,0.16)", "rgba(40,80,30,0.12)", "rgba(150,130,70,0.14)", "rgba(190,200,110,0.10)"];
 
-/** Grass with soft darker, earthy and lighter patches, plus faint corner safe-zone markers. No grid. */
+/** Grass with soft darker, earthy and lighter patches, with no grid. The two base squares are separate actors (scene.ts) because their look changes. */
 export function drawGround(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = GROUND_COLOR;
   ctx.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
@@ -60,22 +60,37 @@ export function drawGround(ctx: CanvasRenderingContext2D): void {
     );
     ctx.fill();
   }
+}
 
-  const corners: Array<[number, number, string]> = [
-    [0, 0, "rgba(255,255,255,0.14)"],
-    [ARENA_WIDTH - SAFE_ZONE, ARENA_HEIGHT - SAFE_ZONE, "rgba(255,255,255,0.14)"],
-    [0, ARENA_HEIGHT - SAFE_ZONE, "rgba(255,255,255,0.28)"], // P1 base
-    [ARENA_WIDTH - SAFE_ZONE, 0, "rgba(217,65,65,0.30)"], // P2 base
-  ];
+/** Top-left corner of each side's base square, in arena px. */
+export const BASE_ORIGIN = {
+  p1: { x: 0, y: ARENA_HEIGHT - SAFE_ZONE },
+  p2: { x: ARENA_WIDTH - SAFE_ZONE, y: 0 },
+} as const;
+
+/**
+ * Draw one base square into a SAFE_ZONE x SAFE_ZONE canvas. Active while the owner's spawn protection
+ * runs; dimmed to a faint outline once it has expired and the base no longer protects anyone.
+ */
+export function drawBase(ctx: CanvasRenderingContext2D, side: "p1" | "p2", active: boolean): void {
+  const inset = 1;
+  const size = SAFE_ZONE - inset * 2;
   ctx.setLineDash([5, 4]);
-  ctx.strokeStyle = "rgba(255,255,255,0.35)";
   ctx.lineWidth = 1.5;
-  for (const [x, y, fill] of corners) {
-    ctx.fillStyle = fill;
-    ctx.fillRect(x, y, SAFE_ZONE, SAFE_ZONE);
-    ctx.strokeRect(x, y, SAFE_ZONE, SAFE_ZONE);
+  if (active) {
+    ctx.fillStyle = side === "p1" ? "rgba(255,255,255,0.28)" : "rgba(217,65,65,0.30)";
+    ctx.fillRect(inset, inset, size, size);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  } else {
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
   }
+  ctx.strokeRect(inset, inset, size, size);
   ctx.setLineDash([]);
+}
+
+/** Whole seconds of base shield left (rounded up), or null when there is none to show. */
+export function baseShieldSeconds(protectionMs: number | undefined): number | null {
+  return protectionMs && protectionMs > 0 ? Math.ceil(protectionMs / 1000) : null;
 }
 
 function crack(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number): void {

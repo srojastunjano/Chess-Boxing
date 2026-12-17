@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { Player, ProjectileState } from "../../../types/index.js";
 import {
+  BASE_PROTECTION_MS,
   COVERS,
   COVER_MAX_HP,
   P1_SPAWN,
@@ -18,7 +19,7 @@ import {
   applyDamage,
   bindPlayer,
   initializeGame,
-  isInSafeZone,
+  isInOwnBase,
   isKnifeKill,
   knifeHits,
   positionAt,
@@ -99,6 +100,9 @@ const SPLASH_PROBE_PX = 0.5; // splash is measured from this far back along the 
 interface Entry {
   player: Player;
   state: PlayerGunState;
+  base: Vec2;
+  /** Server ms at which spawn protection ends; start() pushes it back by the time spent frozen. */
+  protectionEndsAt: number;
   history: PositionSample[];
   lastMoveAt: number;
   lastShotAt: number;
@@ -151,6 +155,8 @@ export class GunManager extends EventEmitter {
       this.entries.set(player.id, {
         player,
         state,
+        base: { ...base },
+        protectionEndsAt: now + BASE_PROTECTION_MS,
         history: [{ t: now, pos: { ...state.position } }],
         lastMoveAt: now,
         lastShotAt: -Infinity,
@@ -234,13 +240,13 @@ export class GunManager extends EventEmitter {
     const covers = this.intactCovers();
     let hit: boolean;
     if (weapon.kind === "melee") {
-      hit = knifeHits(origin, aim, target.state.position, covers);
+      hit = knifeHits(origin, aim, target.state.position, covers, this.protectedBase(target, now));
     } else {
       const shot = processShot(
         shooter.player,
         targetLatencyMs,
         target.state.position,
-        { shooterPos: origin, aim, history: target.history, now },
+        { shooterPos: origin, aim, history: target.history, now, protectedBase: this.protectedBase(target, now) },
         covers,
       );
       hit = shot.hit;
@@ -262,10 +268,13 @@ export class GunManager extends EventEmitter {
     this.beginReload(e, weapon.reloadMs, now);
   }
 
-  /** Begin the timed state broadcast; projectile flight and pending bursts resume from `now`, not from when they froze. */
+  /** Begin the timed state broadcast; projectile flight, pending bursts and spawn protection resume from `now`, not from when they froze. */
   start(now: number = Date.now()): void {
     const frozenMs = Math.max(0, now - this.lastStepAt);
-    for (const e of this.entries.values()) if (e.burst) e.burst.nextAt += frozenMs;
+    for (const e of this.entries.values()) {
+      if (e.burst) e.burst.nextAt += frozenMs;
+      e.protectionEndsAt += frozenMs;
+    }
     this.lastStepAt = now;
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -343,6 +352,7 @@ export class GunManager extends EventEmitter {
     for (const [id, e] of this.entries) {
       this.settleReload(e, now);
       this.record(e, now);
+      e.state.protectionMs = Math.max(0, e.protectionEndsAt - now);
       players[id] = { ...e.state, position: { ...e.state.position } };
     }
     this.emit("state", {
@@ -366,6 +376,7 @@ export class GunManager extends EventEmitter {
         .map((e) => ({
           id: e.player.id,
           pos: (rewindMs > 0 && positionAt(e.history, now - rewindMs)) || e.state.position,
+          protectedBase: this.protectedBase(e, now),
         }));
       const { projectile, end } = stepProjectile(p, dtMs, this.intactCovers(), targets);
       if (!end) {
@@ -395,7 +406,7 @@ export class GunManager extends EventEmitter {
 
   /**
    * Splash around the impact point: every intact breakable cover within `radius`, and the opponent if
-   * within radius + PLAYER_RADIUS, not in a safe zone and not behind a wall. Never the shooter.
+   * within radius + PLAYER_RADIUS, not protected inside their base and not behind a wall. Never the shooter.
    * `directHit` skips the opponent, who was already damaged.
    */
   private applySplash(
@@ -420,7 +431,7 @@ export class GunManager extends EventEmitter {
       y: p.pos.y - (p.vel.y / speed) * SPLASH_PROBE_PX,
     };
     const inRange = Math.hypot(opponent.pos.x - p.pos.x, opponent.pos.y - p.pos.y) <= radius + PLAYER_RADIUS;
-    if (inRange && !isInSafeZone(opponent.pos) && !segmentBlocked(probe, opponent.pos, WALLS)) {
+    if (inRange && !(opponent.protectedBase && isInOwnBase(opponent.pos, opponent.protectedBase)) && !segmentBlocked(probe, opponent.pos, WALLS)) {
       this.applyHit(shooter, target, damage, false, now);
     }
   }
@@ -461,6 +472,7 @@ export class GunManager extends EventEmitter {
       return;
     }
     respawnPlayer(target.player);
+    target.protectionEndsAt = now + BASE_PROTECTION_MS;
     this.refillMagazine(target);
     target.history = [{ t: now, pos: { ...target.state.position } }];
     target.lastMoveAt = now;
@@ -468,6 +480,11 @@ export class GunManager extends EventEmitter {
       playerId: target.player.id,
       position: { ...target.state.position },
     } satisfies RespawnEvent);
+  }
+
+  /** The player's base while their spawn protection is running at `now`; undefined once it has expired. */
+  private protectedBase(e: Entry, now: number): Vec2 | undefined {
+    return now < e.protectionEndsAt ? e.base : undefined;
   }
 
   private beginReload(e: Entry, reloadMs: number, now: number): void {
