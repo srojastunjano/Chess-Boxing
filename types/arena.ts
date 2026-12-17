@@ -16,6 +16,8 @@ export interface Rect {
 export const ARENA_WIDTH = 1280;
 export const ARENA_HEIGHT = 640;
 export const SAFE_ZONE = 40;
+/** How long a (re)spawned player is immune while inside their own base square, in gun-phase ms. */
+export const BASE_PROTECTION_MS = 10_000;
 export const PLAYER_RADIUS = 16;
 export const ARENA_CENTER: Vec2 = { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 };
 

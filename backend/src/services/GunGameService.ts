@@ -2,6 +2,7 @@ import type { Player } from "../../../types/index.js";
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
+  BASE_PROTECTION_MS,
   COVERS,
   PLAYER_RADIUS,
   SAFE_ZONE,
@@ -33,6 +34,8 @@ export interface PlayerGunState {
   /** Rounds left in the current weapon's magazine. */
   ammo: number;
   reloading: boolean;
+  /** Remaining spawn protection in ms; it only shields the player inside their own base (isInOwnBase). */
+  protectionMs: number;
 }
 
 /** A timestamped position, used for server-rewind lag compensation. */
@@ -50,6 +53,8 @@ export interface ShotContext {
   history?: readonly PositionSample[];
   /** Server time of shot receipt in ms (default Date.now()). */
   now?: number;
+  /** The target's base while its spawn protection is active; the target is immune inside it. */
+  protectedBase?: Vec2;
 }
 
 export const MAX_SPEED = 300; // px/s
@@ -75,6 +80,7 @@ export function initializeGame(
     hp: PLAYER_MAX_HP,
     ammo: WEAPONS[0]!.magazine,
     reloading: false,
+    protectionMs: BASE_PROTECTION_MS,
   });
   return { p1: fresh(p1BasePos), p2: fresh(p2BasePos) };
 }
@@ -107,12 +113,11 @@ export function validateMove(
   return resolveMove(current, { x: current.x + dx, y: current.y + dy }, PLAYER_RADIUS, covers);
 }
 
-export function isInSafeZone(pos: Vec2): boolean {
-  const left = pos.x <= SAFE_ZONE;
-  const right = pos.x >= ARENA_WIDTH - SAFE_ZONE;
-  const top = pos.y <= SAFE_ZONE;
-  const bottom = pos.y >= ARENA_HEIGHT - SAFE_ZONE;
-  return (left && top) || (right && bottom) || (left && bottom) || (right && top);
+/** True if `pos` is inside the SAFE_ZONE square at the arena corner that contains `base`. */
+export function isInOwnBase(pos: Vec2, base: Vec2): boolean {
+  const inX = base.x < ARENA_WIDTH / 2 ? pos.x <= SAFE_ZONE : pos.x >= ARENA_WIDTH - SAFE_ZONE;
+  const inY = base.y < ARENA_HEIGHT / 2 ? pos.y <= SAFE_ZONE : pos.y >= ARENA_HEIGHT - SAFE_ZONE;
+  return inX && inY;
 }
 
 /** Interpolated position at time t; clamps to the oldest/newest sample. */
@@ -169,7 +174,8 @@ export function processShot(
   const first = firstCoverHit(ctx.shooterPos, dir, covers);
   const targetDist = Math.hypot(rewound.x - ctx.shooterPos.x, rewound.y - ctx.shooterPos.y);
   const aimedAtTarget =
-    !isInSafeZone(rewound) && rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS);
+    !(ctx.protectedBase && isInOwnBase(rewound, ctx.protectedBase)) &&
+    rayHitsCircle(ctx.shooterPos, ctx.aim, rewound, PLAYER_RADIUS);
   if (aimedAtTarget && !(first && first.t < targetDist)) return { hit: true, targetAtShotTime: rewound };
   const coverHit = first && first.t <= WEAPONS[shooter.weaponTier]!.range ? first.cover : undefined;
   return { hit: false, targetAtShotTime: rewound, coverHit };
@@ -183,13 +189,15 @@ export function applyDamage(state: PlayerGunState, damage: number): boolean {
 
 /**
  * Melee test: the target's center is within knife reach (plus player radius), within the facing
- * half-angle of the aim direction, outside a safe zone, and not behind cover.
+ * half-angle of the aim direction, not protected (`protectedBase`: the target's base while its spawn
+ * protection is active) and not behind cover.
  */
 export function knifeHits(
   attackerPos: Vec2,
   aim: Vec2,
   targetPos: Vec2,
   covers?: readonly Rect[],
+  protectedBase?: Vec2,
 ): boolean {
   const dx = targetPos.x - attackerPos.x;
   const dy = targetPos.y - attackerPos.y;
@@ -200,16 +208,17 @@ export function knifeHits(
     const cos = (aim.x * dx + aim.y * dy) / (aimLen * dist);
     if (Math.acos(Math.min(1, Math.max(-1, cos))) > KNIFE_FACING_HALF_ANGLE_RAD) return false;
   }
-  return !isInSafeZone(targetPos) && !segmentBlocked(attackerPos, targetPos, covers);
+  return !(protectedBase && isInOwnBase(targetPos, protectedBase)) && !segmentBlocked(attackerPos, targetPos, covers);
 }
 
-/** Return the player to their base with full HP; weapon tier and kills persist. */
+/** Return the player to their base with full HP and fresh spawn protection; weapon tier and kills persist. */
 export function respawnPlayer(player: Player): void {
   const b = bindings.get(player.id);
   if (!b) return;
   b.state.position = { ...b.base };
   b.state.alive = true;
   b.state.hp = PLAYER_MAX_HP;
+  b.state.protectionMs = BASE_PROTECTION_MS;
 }
 
 /** On kill: +1 kill, next weapon (capped at knife). Winning is decided by isKnifeKill beforehand. */

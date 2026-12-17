@@ -22,6 +22,8 @@ export interface GunPlayerState {
   /** Rounds left in the current weapon's magazine (Infinity serializes as null for the knife). */
   ammo: number;
   reloading: boolean;
+  /** Remaining spawn protection in ms (counts down from BASE_PROTECTION_MS; 0 once expired, wherever the player stands). */
+  protectionMs: number;
 }
 
 /** A projectile in flight, as broadcast to clients. */

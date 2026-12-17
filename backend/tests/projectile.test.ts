@@ -83,14 +83,18 @@ test("stepProjectile: expires after its range", () => {
   assert.ok(Math.abs(r.projectile.pos.x - (100 + PISTOL.range)) < 1e-9);
 });
 
-test("stepProjectile: ignores its owner and targets in a safe zone", () => {
+test("stepProjectile: ignores its owner and protected targets inside their base", () => {
   const owner = { id: "a", pos: { x: 150, y: 180 } };
   assert.equal(stepProjectile(bullet({ x: 100, y: 180 }, { x: 900, y: 0 }), 100, [], [owner]).end, undefined);
-  // P1 corner safe zone: x <= 40 and y >= 760.
-  const safe = { id: "b", pos: { x: 30, y: 620 } };
+  // Protected inside its own P1 base (x <= 40, y >= 600); the same target unprotected, or outside the base, is hit.
+  const safe = { id: "b", pos: { x: 30, y: 620 }, protectedBase: { x: 40, y: 600 } };
   const r = stepProjectile(bullet({ x: 100, y: 620 }, { x: -900, y: 0 }), 1000, [], [safe]);
   assert.deepEqual(r.end, { kind: "edge" });
-  const exposed = { id: "b", pos: { x: 60, y: 620 } };
+  const exposed = { id: "b", pos: { x: 60, y: 620 }, protectedBase: { x: 40, y: 600 } };
+  assert.deepEqual(stepProjectile(bullet({ x: 100, y: 620 }, { x: -900, y: 0 }), 1000, [], [{ id: "b", pos: safe.pos }]).end, {
+    kind: "player",
+    targetId: "b",
+  });
   assert.deepEqual(stepProjectile(bullet({ x: 100, y: 620 }, { x: -900, y: 0 }), 1000, [], [exposed]).end, {
     kind: "player",
     targetId: "b",
@@ -179,8 +183,8 @@ test("a projectile expires after its range without hitting anything", () => {
   assert.equal(m.projectileStates().length, 0);
 });
 
-test("a projectile ignores its owner and a target in a safe zone", () => {
-  const { m } = setup(0, { x: 100, y: 620 }, { x: 30, y: 620 }); // b is in the corner safe zone
+test("a projectile ignores its owner and a target protected in its own base", () => {
+  const { m } = setup(0, { x: 100, y: 620 }, { x: 30, y: 620 }); // b's base is the P1 corner, within its first 10 s
   m.handleShot("a", WEST, 0, 1000);
   m.step(1000 + 500);
   assert.equal(m.getState("b")!.hp, 100);

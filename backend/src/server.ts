@@ -51,6 +51,7 @@ function buildState(room: Room, match: MatchManager, me: RoomPlayer): StatePaylo
       hp: g?.hp ?? PLAYER_MAX_HP,
       ammo: g?.ammo ?? WEAPONS[0]!.magazine,
       reloading: g?.reloading ?? false,
+      protectionMs: g?.protectionMs ?? 0,
     };
   };
   const game: GameState = {

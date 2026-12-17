@@ -19,7 +19,7 @@ const mk = (id: string): Player => ({ id, weaponTier: 0, kills: 0, chessTimeMs: 
 
 test("initializeGame returns fresh states at bases", () => {
   const { p1, p2 } = initializeGame({ x: 20, y: 20 }, { x: 780, y: 580 });
-  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true, hp: 100, ammo: 12, reloading: false });
+  assert.deepEqual(p1, { position: { x: 20, y: 20 }, weaponTier: 0, killCount: 0, alive: true, hp: 100, ammo: 12, reloading: false, protectionMs: 10_000 });
   assert.deepEqual(p2.position, { x: 780, y: 580 });
 });
 
@@ -34,9 +34,12 @@ test("miss when aim is off target or behind shooter", () => {
   assert.equal(processShot(mk("a"), 0, { x: 400, y: 180 }, { ...base, aim: { x: -1, y: 0 } }).hit, false);
 });
 
-test("no hit inside the safe zone", () => {
-  const r = processShot(mk("a"), 0, { x: 20, y: 20 }, { shooterPos: { x: 200, y: 20 }, aim: { x: -1, y: 0 }, now: 1 });
-  assert.equal(r.hit, false);
+test("no hit on a target inside its own protected base, a hit once unprotected or elsewhere", () => {
+  const ctx = { shooterPos: { x: 200, y: 20 }, aim: { x: -1, y: 0 }, now: 1 };
+  const base = { x: 40, y: 40 };
+  assert.equal(processShot(mk("a"), 0, { x: 20, y: 20 }, { ...ctx, protectedBase: base }).hit, false);
+  assert.equal(processShot(mk("a"), 0, { x: 20, y: 20 }, ctx).hit, true);
+  assert.equal(processShot(mk("a"), 0, { x: 20, y: 20 }, { ...ctx, protectedBase: { x: 1240, y: 600 } }).hit, true);
 });
 
 test("validateMove clamps speed and arena", () => {

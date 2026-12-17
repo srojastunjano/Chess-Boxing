@@ -337,8 +337,8 @@ test("splash happens when the projectile reaches the end of its range too", () =
   assert.equal(hpOf(m, "b"), 65);
 });
 
-test("splash does not hurt an opponent in a safe zone", () => {
-  // The grenade flies through b in the P1 safe zone and explodes on the edge at (0, 620).
+test("splash does not hurt an opponent protected in its own base", () => {
+  // The grenade flies through b in its P1 base (within its first 10 s) and explodes on the edge at (0, 620).
   const { m } = setup(GRENADE, { x: 200, y: 620 }, { x: 30, y: 620 });
   m.handleShot("a", WEST, 0, 1000);
   m.step(2000);
