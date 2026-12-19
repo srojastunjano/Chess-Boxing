@@ -10,6 +10,7 @@ import {
   type PlayerGunState,
 } from "../game/arena";
 import { createScene } from "../game/scene";
+import { worldToView } from "../game/view";
 import { useGunInput, type GunInputSocket } from "../hooks/useGunInput";
 import { GunHud } from "./GunHud";
 
@@ -66,6 +67,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
   const reconcile = input.reconcile;
 
   const me = gunState[playerColor];
+  const crosshair = worldToView(input.crosshair, playerColor);
 
   // Reconcile local prediction with the server: on first state, while dead, on respawn and on large drift.
   const synced = useRef(false);
@@ -92,7 +94,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
       backgroundColor: Color.fromHex(PALETTE.earth.moss),
     });
     const other = playerColor === "p1" ? "p2" : "p1";
-    const sync = createScene(engine);
+    const sync = createScene(engine, playerColor);
     engine.on("preupdate", (e) => {
       const { gunState: g, coverHp: hp, projectiles: shots } = latest.current;
       sync(
@@ -100,7 +102,6 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
           me: g[playerColor],
           opponent: g[other],
           myPosition: positionRef.current,
-          playerColor,
           coverHp: hp,
           projectiles: shots,
         },
@@ -135,8 +136,8 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
             <div
               style={{
                 position: "absolute",
-                left: input.crosshair.x - PLAYER_RADIUS / 2,
-                top: input.crosshair.y - PLAYER_RADIUS / 2,
+                left: crosshair.x - PLAYER_RADIUS / 2,
+                top: crosshair.y - PLAYER_RADIUS / 2,
                 width: PLAYER_RADIUS,
                 height: PLAYER_RADIUS,
                 border: "2px solid #d94141",
