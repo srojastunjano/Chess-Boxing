@@ -13,8 +13,8 @@ export interface Rect {
   h: number;
 }
 
-export const ARENA_WIDTH = 1600;
-export const ARENA_HEIGHT = 800;
+export const ARENA_WIDTH = 1280;
+export const ARENA_HEIGHT = 640;
 export const SAFE_ZONE = 40;
 export const PLAYER_RADIUS = 16;
 export const ARENA_CENTER: Vec2 = { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT / 2 };
@@ -39,32 +39,24 @@ const tree = (x: number, y: number, w: number, h: number): HalfCover => ({ x, y,
 const rock = (x: number, y: number, w: number, h: number): HalfCover => ({ x, y, w, h, kind: "rock" });
 
 // Half of the layout (the P1 side); the other half is its 180 degree rotation about the arena center.
-// Ruins are broken wall segments, trees grow in clusters, rocks are scattered boulders.
+// Sized for a 1v1: little cover, an open center, few freestanding walls (players circle them), and
+// mostly breakable cover in the middle so hiding spots and loops are shot away over the match.
 const HALF: readonly HalfCover[] = [
-  // ruin near the P1 base
-  wall(200, 540, 180, 32),
-  wall(200, 620, 32, 110),
-  // ruin west of the middle
-  wall(120, 330, 150, 32),
-  wall(330, 300, 32, 200),
-  // ruin to the north
-  wall(520, 120, 180, 32),
-  wall(520, 190, 32, 100),
-  // southern ruins
-  wall(600, 520, 32, 140),
-  wall(440, 680, 150, 32),
-  // tree clusters
-  tree(90, 150, 64, 64),
-  tree(400, 60, 60, 60),
-  tree(250, 700, 60, 60),
-  tree(680, 230, 60, 60),
-  // scattered rocks
-  rock(60, 460, 110, 100),
-  rock(440, 400, 120, 110),
-  rock(620, 30, 90, 80),
-  rock(460, 560, 100, 90),
-  rock(680, 620, 70, 100),
-  rock(580, 300, 60, 70),
+  // L-shaped ruin shielding the P1 base from the diagonal; exits north and east
+  wall(170, 478, 28, 82),
+  wall(170, 450, 120, 28),
+  // mid ruin on the blight line (the one freestanding wall per side; Boing Blaster bank shot)
+  wall(400, 220, 28, 160),
+  // north ruin splitting the top lane from the flank
+  wall(330, 90, 150, 28),
+  // trees: approach to the center, the neutral corner, the south lane
+  tree(470, 300, 56, 56),
+  tree(90, 90, 64, 64),
+  tree(420, 520, 60, 60),
+  // rocks: contested mid cover, the west flank, the south lane
+  rock(540, 380, 70, 60),
+  rock(220, 260, 90, 80),
+  rock(600, 520, 76, 64),
 ];
 
 export const COVERS: readonly Cover[] = [

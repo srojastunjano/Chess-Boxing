@@ -29,7 +29,7 @@ test("pistol hit leaves 90 HP with no kill or advance; enough hits kill and resp
   const m = new GunManager();
   const a = mk("a");
   const b = mk("b");
-  m.setPlayers(a, b, { x: 200, y: 250 }, { x: 400, y: 250 }, 0);
+  m.setPlayers(a, b, { x: 200, y: 180 }, { x: 400, y: 180 }, 0);
   const hits: HitEvent[] = [];
   const kills: KillEvent[] = [];
   m.on("hit", (e: HitEvent) => hits.push(e));
@@ -60,14 +60,14 @@ test("pistol hit leaves 90 HP with no kill or advance; enough hits kill and resp
   assert.equal(a.kills, 1);
   assert.equal(m.getState("b")!.hp, 100);
   assert.equal(m.getState("b")!.alive, true);
-  assert.deepEqual(m.getState("b")!.position, { x: 400, y: 250 });
+  assert.deepEqual(m.getState("b")!.position, { x: 400, y: 180 });
 });
 
 test("knife kill is instant at full HP and wins", () => {
   const m = new GunManager();
   const a = mk("a");
   const b = mk("b");
-  m.setPlayers(a, b, { x: 200, y: 250 }, { x: 230, y: 250 }, 0);
+  m.setPlayers(a, b, { x: 200, y: 180 }, { x: 230, y: 180 }, 0);
   a.weaponTier = MAX_WEAPON_TIER;
   const kills: KillEvent[] = [];
   m.on("kill", (e: KillEvent) => kills.push(e));
@@ -80,7 +80,7 @@ test("knife kill is instant at full HP and wins", () => {
 test("knife misses when the target is out of reach", () => {
   const m = new GunManager();
   const a = mk("a");
-  m.setPlayers(a, mk("b"), { x: 200, y: 250 }, { x: 400, y: 250 }, 0);
+  m.setPlayers(a, mk("b"), { x: 200, y: 180 }, { x: 400, y: 180 }, 0);
   a.weaponTier = MAX_WEAPON_TIER;
   assert.equal(m.handleShot("a", { x: 1, y: 0 }, 0, 10), false);
   assert.equal(m.getState("b")!.hp, 100);
@@ -88,16 +88,16 @@ test("knife misses when the target is out of reach", () => {
 
 test("knifeHits respects reach, facing angle, safe zone and cover", () => {
   const reach = WEAPONS[MAX_WEAPON_TIER]!.range + 16;
-  const at = { x: 200, y: 250 };
-  assert.equal(knifeHits(at, { x: 1, y: 0 }, { x: 200 + reach, y: 250 }), true);
-  assert.equal(knifeHits(at, { x: 1, y: 0 }, { x: 200 + reach + 1, y: 250 }), false);
+  const at = { x: 200, y: 180 };
+  assert.equal(knifeHits(at, { x: 1, y: 0 }, { x: 200 + reach, y: 180 }), true);
+  assert.equal(knifeHits(at, { x: 1, y: 0 }, { x: 200 + reach + 1, y: 180 }), false);
   // facing: 45 degrees off is inside the half-angle, 90 and 180 are outside
-  assert.equal(knifeHits(at, { x: 1, y: 1 }, { x: 230, y: 250 }), true);
-  assert.equal(knifeHits(at, { x: 0, y: 1 }, { x: 230, y: 250 }), false);
-  assert.equal(knifeHits(at, { x: -1, y: 0 }, { x: 230, y: 250 }), false);
+  assert.equal(knifeHits(at, { x: 1, y: 1 }, { x: 230, y: 180 }), true);
+  assert.equal(knifeHits(at, { x: 0, y: 1 }, { x: 230, y: 180 }), false);
+  assert.equal(knifeHits(at, { x: -1, y: 0 }, { x: 230, y: 180 }), false);
   // target in the P1 corner safe zone
-  assert.equal(knifeHits({ x: 60, y: 760 }, { x: -1, y: 0 }, { x: 30, y: 760 }), false);
-  // cover between them (wall at x 330..362, y 300..500)
-  assert.equal(knifeHits({ x: 320, y: 420 }, { x: 1, y: 0 }, { x: 345 + 20, y: 420 }), false);
-  assert.equal(knifeHits({ x: 320, y: 420 }, { x: 1, y: 0 }, { x: 340, y: 420 }, []), true);
+  assert.equal(knifeHits({ x: 60, y: 620 }, { x: -1, y: 0 }, { x: 30, y: 620 }), false);
+  // cover between them (wall at x 400..428, y 220..380)
+  assert.equal(knifeHits({ x: 390, y: 360 }, { x: 1, y: 0 }, { x: 435, y: 360 }), false);
+  assert.equal(knifeHits({ x: 390, y: 360 }, { x: 1, y: 0 }, { x: 410, y: 360 }, []), true);
 });

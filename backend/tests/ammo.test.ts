@@ -11,10 +11,10 @@ const mk = (id: string, weaponTier = 0): Player => ({ id, weaponTier, kills: 0, 
 const EAST = { x: 1, y: 0 };
 const PISTOL = WEAPONS[0]!;
 
-// Open ground, no cover on y=250 between x=200 and x=400 (same lane as damage.test.ts).
+// Open ground, no cover on y=180 between x=200 and x=400 (same lane as damage.test.ts).
 function setup(tier = 0) {
   const m = new GunManager();
-  m.setPlayers(mk("a", tier), mk("b"), { x: 200, y: 250 }, { x: 400, y: 250 }, 0);
+  m.setPlayers(mk("a", tier), mk("b"), { x: 200, y: 180 }, { x: 400, y: 180 }, 0);
   const shots: unknown[] = [];
   const reloads: ReloadEvent[] = [];
   m.on("shot", (e) => shots.push(e));
@@ -94,7 +94,7 @@ test("R with a full magazine or with the knife does nothing", () => {
   assert.equal(reloads.length, 0);
 
   const k = setup(MAX_WEAPON_TIER);
-  k.m.getState("b")!.position = { x: 230, y: 250 };
+  k.m.getState("b")!.position = { x: 230, y: 180 };
   k.m.handleReload("a", 1000);
   assert.equal(k.reloads.length, 0);
   assert.equal(k.m.getState("a")!.reloading, false);

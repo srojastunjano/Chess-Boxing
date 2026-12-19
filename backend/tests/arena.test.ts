@@ -29,9 +29,9 @@ const distToRect = (p: Vec2, r: Rect): number =>
   );
 const touchesCover = (p: Vec2): boolean => COVERS.some((r) => circleHitsRect(p, PLAYER_RADIUS, r));
 
-test("layout: 1600x800 arena, typed covers with stable ids, no overlaps, 15-30% coverage", () => {
-  assert.equal(ARENA_WIDTH, 1600);
-  assert.equal(ARENA_HEIGHT, 800);
+test("layout: 1280x640 arena, typed covers with stable ids, no overlaps, 8-15% coverage", () => {
+  assert.equal(ARENA_WIDTH, 1280);
+  assert.equal(ARENA_HEIGHT, 640);
   assert.ok(COVERS.length >= 20 && COVERS.length <= 36, `${COVERS.length} covers`);
   COVERS.forEach((c, i) => assert.equal(c.id, i));
   for (let i = 0; i < COVERS.length; i++) {
@@ -41,7 +41,7 @@ test("layout: 1600x800 arena, typed covers with stable ids, no overlaps, 15-30% 
   }
   const covered = COVERS.reduce((sum, r) => sum + r.w * r.h, 0);
   const pct = covered / (ARENA_WIDTH * ARENA_HEIGHT);
-  assert.ok(pct >= 0.15 && pct <= 0.3, `coverage ${pct}`);
+  assert.ok(pct >= 0.08 && pct <= 0.15, `coverage ${pct}`);
 });
 
 test("layout: several walls, trees and rocks; covers stay inside the arena; HP table", () => {
@@ -55,7 +55,7 @@ test("layout: several walls, trees and rocks; covers stay inside the arena; HP t
 });
 
 test("layout: varied sizes, not a grid", () => {
-  assert.ok(new Set(COVERS.map((c) => `${c.w}x${c.h}`)).size >= 12);
+  assert.ok(new Set(COVERS.map((c) => `${c.w}x${c.h}`)).size >= 10);
 });
 
 test("layout: 180 degree rotational symmetry about the center, kind included", () => {
@@ -113,42 +113,42 @@ test("layout: spawns reachable from the center for a player-sized circle", () =>
 });
 
 test("resolveMove stops at the arena edge with radius margin", () => {
-  const p = resolveMove({ x: 780, y: 300 }, { x: 780, y: 5000 }, PLAYER_RADIUS);
-  assert.equal(p.x, 780);
+  const p = resolveMove({ x: 700, y: 300 }, { x: 700, y: 5000 }, PLAYER_RADIUS);
+  assert.equal(p.x, 700);
   assert.equal(p.y, ARENA_HEIGHT - PLAYER_RADIUS);
   const q = resolveMove({ x: 20, y: 20 }, { x: -50, y: -50 }, PLAYER_RADIUS);
   assert.deepEqual(q, { x: PLAYER_RADIUS, y: PLAYER_RADIUS });
 });
 
-// Wall at x 330..362, y 300..500.
-const WALL = COVERS.find((r) => r.kind === "wall" && r.x === 330 && r.y === 300)!;
+// Wall at x 400..428, y 220..380.
+const WALL = COVERS.find((r) => r.kind === "wall" && r.x === 400 && r.y === 220)!;
 
 test("resolveMove blocks entering cover and slides along it", () => {
-  const from = { x: 290, y: 420 };
-  const p = resolveMove(from, { x: 500, y: 420 }, PLAYER_RADIUS);
+  const from = { x: 360, y: 360 };
+  const p = resolveMove(from, { x: 570, y: 360 }, PLAYER_RADIUS);
   assert.ok(p.x <= WALL.x - PLAYER_RADIUS + 1e-9 && p.x > from.x);
   assert.equal(touchesCover(p), false);
   // diagonal into the wall keeps the free axis
-  const s = resolveMove({ x: WALL.x - PLAYER_RADIUS, y: 420 }, { x: WALL.x + 40, y: 480 }, PLAYER_RADIUS);
-  assert.ok(s.y > 420 && s.x <= WALL.x - PLAYER_RADIUS + 1e-9);
+  const s = resolveMove({ x: WALL.x - PLAYER_RADIUS, y: 360 }, { x: WALL.x + 40, y: 375 }, PLAYER_RADIUS);
+  assert.ok(s.y > 360 && s.x <= WALL.x - PLAYER_RADIUS + 1e-9);
 });
 
 test("resolveMove cannot tunnel through cover in one big step", () => {
-  const p = resolveMove({ x: 290, y: 420 }, { x: 700, y: 420 }, PLAYER_RADIUS);
+  const p = resolveMove({ x: 360, y: 360 }, { x: 770, y: 360 }, PLAYER_RADIUS);
   assert.equal(touchesCover(p), false);
   assert.ok(p.x < WALL.x);
 });
 
 test("resolveMove with a reduced cover list passes where a cover was removed", () => {
   const rest = COVERS.filter((c) => c.id !== WALL.id);
-  const p = resolveMove({ x: 290, y: 420 }, { x: 400, y: 420 }, PLAYER_RADIUS, rest);
-  assert.ok(Math.abs(p.x - 400) < 1e-6);
+  const p = resolveMove({ x: 360, y: 360 }, { x: 450, y: 360 }, PLAYER_RADIUS, rest);
+  assert.ok(Math.abs(p.x - 450) < 1e-6);
 });
 
 test("segmentBlocked: through cover is blocked, clear line is not", () => {
-  assert.equal(segmentBlocked({ x: 290, y: 420 }, { x: 500, y: 420 }), true);
-  assert.equal(segmentBlocked({ x: 290, y: 250 }, { x: 500, y: 250 }), false);
-  assert.equal(segmentBlocked({ x: 290, y: 420 }, { x: 400, y: 420 }, COVERS.filter((c) => c.id !== WALL.id)), false);
+  assert.equal(segmentBlocked({ x: 360, y: 360 }, { x: 570, y: 360 }), true);
+  assert.equal(segmentBlocked({ x: 290, y: 180 }, { x: 500, y: 180 }), false);
+  assert.equal(segmentBlocked({ x: 360, y: 360 }, { x: 450, y: 360 }, COVERS.filter((c) => c.id !== WALL.id)), false);
 });
 
 test("firstCoverHit returns the nearest cover and its distance", () => {
@@ -163,7 +163,7 @@ test("firstCoverHit returns the nearest cover and its distance", () => {
 
 test("coverHitDistance honors a reduced cover list", () => {
   const dir = { x: 1, y: 0 };
-  const origin = { x: 290, y: 420 };
+  const origin = { x: 360, y: 360 };
   assert.equal(coverHitDistance(origin, dir), WALL.x - origin.x);
   assert.ok(coverHitDistance(origin, dir, COVERS.filter((c) => c.id !== WALL.id)) > WALL.x - origin.x);
   assert.equal(coverHitDistance(origin, dir, []), Infinity);
