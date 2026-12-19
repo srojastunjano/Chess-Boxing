@@ -1,8 +1,10 @@
 import { WEAPONS, type Piece } from "@chess-boxing/types/weapons";
 import type { TeamId } from "@chess-boxing/types/palette";
+import { ladderCell } from "./hud/helpers";
+import "./hud/hud.css";
 
 export interface TierLadderProps {
-  /** One entry per player: whose tier, and which one (0-15). */
+  /** One entry per player, you first: whose tier, and which one (0-15). */
   tiers: { team: TeamId; tier: number }[];
 }
 
@@ -24,25 +26,34 @@ WEAPONS.forEach((w, tier) => {
   else GROUPS.push({ piece: w.piece, tiers: [tier] });
 });
 
-/** 16 slots grouped by piece; each player's current tier is marked in their team color. */
+/**
+ * 16 slots grouped by piece. Under each slot every player has a tick: filled in their team color once reached,
+ * a circle (first player, you) or diamond (second player) on the current tier, so shape and not hue says who is who.
+ * Your next tier gets a halo on its glyph tile.
+ */
 export function TierLadder({ tiers }: TierLadderProps) {
+  const [me, opp] = tiers;
+  const label = tiers.map((t) => t.tier + 1).join(" versus ");
   return (
-    <div className="ladder">
+    <div className="ladder" role="img" aria-label={`Tier ${label} of ${WEAPONS.length}`}>
       {GROUPS.map((g) => (
         <div className="ladder-group" key={g.tiers[0]}>
           {g.tiers.map((tier) => (
             <div
-              className={`ladder-slot${g.piece === "king" ? " ladder-slot--king" : ""}`}
+              className={`ladder-slot${g.piece === "king" ? " ladder-slot--king" : ""}${me && me.tier + 1 === tier ? " ladder-slot--next" : ""}`}
               key={tier}
               title={WEAPONS[tier].name}
             >
               <span className="ladder-glyph">{PIECE_GLYPH[g.piece]}</span>
-              <span className="ladder-markers">
-                {tiers
-                  .filter((t) => t.tier === tier)
-                  .map((t) => (
-                    <span className={`marker marker--${t.team}`} key={t.team} />
-                  ))}
+              <span className="ladder-ticks">
+                {[me, opp].map((p, i) =>
+                  p ? (
+                    <i
+                      key={i}
+                      className={`ladder-tick ladder-tick--${ladderCell(p.tier, tier)} ladder-tick--${p.team} ladder-tick--${i === 0 ? "circle" : "diamond"}`}
+                    />
+                  ) : null,
+                )}
               </span>
             </div>
           ))}

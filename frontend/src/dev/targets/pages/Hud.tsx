@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DesignCanvas } from "../TargetHost";
-import { GunOverlay, HudFrame, Nameplate, ME, OPP, type GunState, type Phase } from "../ui/MockHud";
+import { Nameplate } from "../../../components/HudStrip";
+import { GunOverlay, HudFrame, ME, OPP, type GunState, type Phase } from "../ui/MockHud";
 
 export const title = "HUD mock";
 
@@ -28,8 +29,8 @@ export default function HudTarget() {
         {(["normal", "low", "reload"] as const).map((s) => (
           <figure key={s}><GunOverlay state={s} /><figcaption>Gun overlay: {s === "low" ? "low HP (ghost bar)" : s === "reload" ? "reloading" : "normal"}</figcaption></figure>
         ))}
-        <figure><div style={{ width: 420 }}><Nameplate p={ME} side="me" state="on" /></div><figcaption>Nameplate: own clock running</figcaption></figure>
-        <figure><div style={{ width: 420 }}><Nameplate p={{ ...OPP, clockMs: 7_400 }} side="opp" state="low" /></div><figcaption>Nameplate: low time (under 10 s)</figcaption></figure>
+        <figure><div style={{ width: 420 }}><Nameplate player={ME} phase="chess" side="me" /></div><figcaption>Nameplate: own clock running</figcaption></figure>
+        <figure><div style={{ width: 420 }}><Nameplate player={{ ...OPP, chessTimeMs: 7_400, isToMove: true }} phase="chess" side="opp" /></div><figcaption>Nameplate: low time (under 10 s)</figcaption></figure>
       </div>
     </>
   );
