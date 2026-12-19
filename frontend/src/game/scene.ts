@@ -1,4 +1,4 @@
-import { Actor, Canvas, type Engine, vec } from "excalibur";
+import { Actor, Canvas, Color, type Engine, vec } from "excalibur";
 import { WEAPONS } from "@chess-boxing/types/weapons";
 import type { ProjectileState } from "../../../types/index";
 import {
@@ -12,6 +12,17 @@ import {
 } from "./arena";
 import { drawCover, PAD } from "../art/arena/cover";
 import { paintGround, vitality } from "../art/arena/ground";
+import {
+  drawAsh,
+  drawFinaleVignette,
+  drawFog,
+  easeToward,
+  finaleBlend,
+  moodTints,
+  shadowLength,
+  vignetteAlpha,
+} from "../art/arena/mood";
+import type { RGB } from "../art/arena/field";
 import { hash } from "../art/shapes";
 import { BEAM_MS, SWIPE_MS } from "../art/weapons/specs";
 import { coverStage, drawFighter, FIGHTER_SIZE, FIGHTER_SPRITE, type CoverStage, type Fighter } from "./draw";
@@ -59,10 +70,18 @@ const OPPONENT_SMOOTH_MS = 40;
 const OPPONENT_SNAP_PX = 150;
 
 /** Gun phase casts long dusk shadows (DESIGN.md 8, mood arc). */
-const COVER_SHADOW_LEN = 1.8;
+const COVER_SHADOW_LEN = shadowLength("gun");
 
-/** Ground is bottom-most, projectiles top-most; covers and characters sort between by their bottom y (feet y for characters). */
-const Z = { ground: 0, projectile: 1000 };
+/**
+ * Ground is bottom-most, then the ground-level fog; projectiles are above everything that sorts by depth, then ash,
+ * then the finale vignette on top. Covers and characters sort between by their bottom y (feet y for characters).
+ */
+const Z = { ground: 0, fog: 0.5, ash: 999, projectile: 1000, vignette: 2000 };
+
+/** The displayed highest tier eases toward the real one (ms) so the world darkens smoothly when someone ranks up. */
+const MOOD_EASE_MS = 900;
+
+const tintOf = (c: RGB): Color => new Color(c[0], c[1], c[2], 1);
 const depth = (bottomY: number): number => 1 + bottomY;
 
 /** Below this speed (px/s) a character counts as standing still (no move bounce). */
@@ -90,6 +109,14 @@ export function createScene(
   playerColor: Side,
   reducedMotion = false,
 ): (view: SceneView, dtMs: number) => void {
+  // Mood (DESIGN.md 8, E4-E6). Excalibur draws canvases with normal blending, so the grade and darkening are
+  // multiply tints on each graphic (identical to a multiply fill): the world (ground, fog, cover) takes the full amount,
+  // characters and projectiles/VFX half, and nothing is redrawn over the depth-sorted covers and characters.
+  let worldTint = tintOf(moodTints(1).world);
+  let actorTint = tintOf(moodTints(1).actors);
+  let moodTier: number | null = null;
+  let finale = 0;
+
   const ground = new Actor({
     pos: vec(ARENA_WIDTH / 2, ARENA_HEIGHT / 2),
     width: ARENA_WIDTH,
@@ -97,8 +124,21 @@ export function createScene(
     z: Z.ground,
   });
   ground.rotation = playerColor === "p2" ? Math.PI : 0;
-  ground.graphics.use(new Canvas({ width: ARENA_WIDTH, height: ARENA_HEIGHT, cache: true, draw: paintGround }));
+  const groundArt = new Canvas({ width: ARENA_WIDTH, height: ARENA_HEIGHT, cache: true, draw: paintGround });
+  groundArt.tint = worldTint;
+  ground.graphics.use(groundArt);
   engine.add(ground);
+
+  // Low fog just above the ground, under covers and characters; ellipses are world-anchored so p2 sees them rotated.
+  const fog = new Actor({ pos: vec(ARENA_WIDTH / 2, ARENA_HEIGHT / 2), width: ARENA_WIDTH, height: ARENA_HEIGHT, z: Z.fog });
+  const fogArt = new Canvas({
+    width: ARENA_WIDTH,
+    height: ARENA_HEIGHT,
+    draw: (ctx) => drawFog(ctx, reducedMotion ? 0 : clockMs / 1000, (p) => worldToView(p, playerColor)),
+  });
+  fogArt.tint = worldTint;
+  fog.graphics.use(fogArt);
+  engine.add(fog);
 
   // Cover art overhangs its rect by PAD. Breakable cover is redrawn per damage stage; each stage's graphic is built
   // once, on first use. One shared ground field decides living vs charred look from the vitality sign at the cover's center.
@@ -124,30 +164,31 @@ export function createScene(
             drawCover(ctx, c, stage, blight, COVER_SHADOW_LEN);
           },
         });
+        g.tint = worldTint;
         stages.set(stage, g);
       }
       actor.graphics.use(g);
     };
     show(0);
     engine.add(actor);
-    return { cover: c, actor, stage: 0 as CoverStage, show };
+    return { cover: c, actor, stage: 0 as CoverStage, show, stages };
   });
 
   const makePlayer = (side: Side) => {
     const actor = new Actor({ pos: vec(0, 0), width: 1, height: 1 });
     const sprite: Fighter = { piece: pieceOf(0), side, hp: 0, isMe: false, moving: false, tier: 0, aim: 0, hit: null, timeMs: 0 };
     // Uncached: re-rasterised every frame so the animation, HP bar and piece follow the latest state.
-    actor.graphics.use(
-      new Canvas({
-        width: FIGHTER_SPRITE.width,
-        height: FIGHTER_SPRITE.height,
-        draw: (ctx) => drawFighter(ctx, sprite),
-      }),
-    );
+    const art = new Canvas({
+      width: FIGHTER_SPRITE.width,
+      height: FIGHTER_SPRITE.height,
+      draw: (ctx) => drawFighter(ctx, sprite),
+    });
+    art.tint = actorTint;
+    actor.graphics.use(art);
     // The feet sit below the canvas centre; shift so they land on the actor's position (the collision centre).
     actor.graphics.offset = vec(0, -(FIGHTER_SPRITE.feetY - FIGHTER_SPRITE.height / 2));
     engine.add(actor);
-    return { actor, sprite };
+    return { actor, sprite, art };
   };
   const players = { p1: makePlayer("p1"), p2: makePlayer("p2") };
   let clockMs = 0;
@@ -162,14 +203,46 @@ export function createScene(
 
   // One full-arena canvas above everything: tracers with trails and the short-lived effects, drawn in view space.
   const overlay = new Actor({ pos: vec(ARENA_WIDTH / 2, ARENA_HEIGHT / 2), width: ARENA_WIDTH, height: ARENA_HEIGHT, z: Z.projectile });
-  overlay.graphics.use(
-    new Canvas({
-      width: ARENA_WIDTH,
-      height: ARENA_HEIGHT,
-      draw: (ctx) => drawOverlay(ctx, [...tracked.values()], effects, clockMs, reducedMotion),
-    }),
-  );
+  const overlayArt = new Canvas({
+    width: ARENA_WIDTH,
+    height: ARENA_HEIGHT,
+    draw: (ctx) => drawOverlay(ctx, [...tracked.values()], effects, clockMs, reducedMotion),
+  });
+  overlayArt.tint = actorTint;
+  overlay.graphics.use(overlayArt);
   engine.add(overlay);
+
+  // Finale only: drifting ash above the characters, and the pulsing vignette above everything (E6; HUD is HTML, outside).
+  const screenLayer = (z: number, draw: (ctx: CanvasRenderingContext2D) => void) => {
+    const a = new Actor({ pos: vec(ARENA_WIDTH / 2, ARENA_HEIGHT / 2), width: ARENA_WIDTH, height: ARENA_HEIGHT, z });
+    a.graphics.use(new Canvas({ width: ARENA_WIDTH, height: ARENA_HEIGHT, draw }));
+    a.graphics.isVisible = false;
+    engine.add(a);
+    return a;
+  };
+  const ash = screenLayer(Z.ash, (ctx) => drawAsh(ctx, reducedMotion ? 0 : clockMs / 1000, finale));
+  const vignette = screenLayer(Z.vignette, (ctx) =>
+    drawFinaleVignette(ctx, vignetteAlpha(finale, clockMs / 1000, reducedMotion)),
+  );
+
+  /** Re-tint every graphic when the displayed tier moved (covers build their stage graphics lazily with the current tint). */
+  const updateMood = (targetTier: number, dtMs: number): void => {
+    const next = moodTier === null || reducedMotion ? targetTier : easeToward(moodTier, targetTier, dtMs, MOOD_EASE_MS);
+    if (next === moodTier) return;
+    moodTier = next;
+    finale = finaleBlend(next);
+    const tints = moodTints(next);
+    worldTint = tintOf(tints.world);
+    actorTint = tintOf(tints.actors);
+    groundArt.tint = worldTint;
+    fogArt.tint = worldTint;
+    for (const entry of covers) for (const g of entry.stages.values()) g.tint = worldTint;
+    players.p1.art.tint = actorTint;
+    players.p2.art.tint = actorTint;
+    overlayArt.tint = actorTint;
+    ash.graphics.isVisible = finale > 0;
+    vignette.graphics.isVisible = finale > 0;
+  };
 
   /** Weapon aim in view space (radians): mine follows the crosshair; the opponent's follows their last shot, else points at me. */
   const aimOf = (side: Side, view: SceneView): number => {
@@ -251,6 +324,8 @@ export function createScene(
 
   return (view, dtMs) => {
     clockMs += dtMs;
+    // Highest tier either player has reached (weaponTier is 0-based, the art bible's tiers are 1..16).
+    updateMood(Math.max(view.me.weaponTier, view.opponent.weaponTier) + 1, dtMs);
     if (!last || last.me !== view.me || last.opponent !== view.opponent || last.projectiles !== view.projectiles) {
       const next = { me: view.me, opponent: view.opponent, projectiles: view.projectiles };
       if (last) for (const ev of diffState(snapshotOf(last), snapshotOf(next))) apply(ev, view);
