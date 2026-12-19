@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { PALETTE, type TeamId } from "@chess-boxing/types/palette";
 import { WEAPONS } from "@chess-boxing/types/weapons";
-import { drawWeapon, naturalSize } from "../weapons/draw";
+import { drawWeapon, naturalSize } from "../../../art/weapons/draw";
 import { drawLane, LANE_H, LANE_W, LOOP_MS } from "../weapons/lane";
-import { PROJ, SPRITES, TRAIL_S } from "../weapons/specs";
+import { PROJ, SPRITES, TRAIL_S } from "../../../art/weapons/specs";
 import "../weapons/weapons.css";
 
 export const title = "Weapon sheet";

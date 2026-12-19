@@ -25,7 +25,7 @@ Rules:
 
 ## 2. Sprite spec
 
-Sprites are drawn procedurally by `drawWeapon(ctx, index, size, team, anchor)` (`frontend/src/dev/targets/weapons/draw.ts`, driven by the part lists in `specs.ts`). Same function for the arena (in hand), the HUD and screens.
+Sprites are drawn procedurally by `drawWeapon(ctx, index, size, team, anchor)` (`frontend/src/art/weapons/draw.ts`, driven by the part lists in `frontend/src/art/weapons/specs.ts`; `muzzlePoint(index, size, aimRad)` gives the muzzle offset from the grip for tracers (W7)). Same function for the arena (in hand), the HUD and screens.
 
 ![Weapon sheet: 16 sprites at 3x, 48 px HUD icons and silhouettes](img/weapons-sheet.png)
 
