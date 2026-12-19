@@ -147,6 +147,7 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 - Squares: hand-painted hay gold (light) and soil brown (dark) with visible texture and slightly wobbly edges. Moss creeps on the forest team's corners and ash on the ember team's corners. Thick painted wooden frame.
 - Pieces are the same team-colored characters used in the arena.
 - Animation: subtle idle breathing squash; moves hop with squash-and-stretch; a capture flattens the captured piece in a comic "poof" while the capturer does a small victory hop; check makes the checked king sweat and shake; checkmate gets a bigger finale.
+- Implemented (`frontend/src/components/ChessBoard.tsx`, `components/board/`): painted squares with seeded edge wobble (at most 1.5 px) and brush strokes, moss on white's corners (a1, h1) and ash on black's (a8, h8), wood Panel frame with coordinates, last-move hatch, selection outline, check glow. Moves, captures (victim flattens and poofs, capturer does a victory hop) and check (sweat face, 2 px shake) are animated; idle breathing runs only on the side to move; reduced motion cuts them. Click-to-move only; legal-move dots, capture brackets, side rails and the checkmate finale are not built yet. `board.dark` was lightened so the ink outline reads at 3:1 against it.
 
 ### Characters
 
@@ -203,7 +204,7 @@ Hex values live in `types/palette.ts`; that file is the single source for colors
 | `blight.emberRed`      | `#C8402A` | Dark half                               |
 | `blight.moltenOrange`  | `#F07A2B` | Dark half                               |
 | `board.light`          | `#E2C27D` | Chess light squares                     |
-| `board.dark`           | `#8B5E3C` | Chess dark squares                      |
+| `board.dark`           | `#9A6B45` | Chess dark squares (ink outline 3.52:1) |
 | `team.p1.base`         | `#2F5D3A` | Forest team clothing/base (P1, white)   |
 | `team.p1.shade`        | `#1F3F27` | Forest team shading                     |
 | `team.p1.highlight`    | `#5C8F5A` | Forest team highlight                   |
@@ -270,3 +271,4 @@ Each item is a separate PR.
 | 2026-12-15 | Audio is out of scope for now (later pass); the phase transition has no gong yet. |
 | 2026-12-15 | Visual implementation order fixed as 9 separate PRs (docs and palette first, then UI foundation, character kit, chess board, arena terrain, in-arena characters, weapons, transition and mood arc, screens). |
 | 2026-12-15 | Character kit: pure canvas-2D draw functions (`drawCharacter`, `drawShadow`) for six pieces x two teams, driven by a `Pose` (squash, lift, lean, aim, expression, blink); wobble comes from a seeded hash so frames are deterministic; skin/skinShade palette tokens added; HUD portraits use it; dev-only gallery at `/?gallery`. |
+| 2026-12-19 | Chess board built as designed in the 2026-12-15 entry (chessboardjs and jQuery removed). Owner decisions: `board.dark` lightened to `#9A6B45` so the character outline reads at 3:1 on dark squares (ui.md proposal 5); idle breathing only on the side to move (part of proposal 7); other proposals adopted as written. Side rails, capture brackets, legal-move dots and the checkmate finale follow in later PRs. |
