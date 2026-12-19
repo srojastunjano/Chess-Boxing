@@ -1,8 +1,11 @@
 import { PALETTE } from "@chess-boxing/types/palette";
-import { PLAYER_MAX_HP, WEAPONS, type Piece } from "@chess-boxing/types/weapons";
+import { PLAYER_MAX_HP, type Piece } from "@chess-boxing/types/weapons";
 import { drawCharacter, drawShadow } from "../art/drawCharacter";
 import { idlePose } from "../art/pose";
+import { drawWeapon, naturalSize } from "../art/weapons/draw";
 import { PLAYER_RADIUS } from "./arena";
+import type { HitFx } from "./effects";
+import { gripOffset, isBehind, isFlipped } from "./hold";
 
 /** Pure canvas-2D drawing helpers; game/scene.ts wraps them in Excalibur actors. */
 
@@ -26,8 +29,8 @@ export function coverStage(hp: number, maxHp: number): CoverStage {
 /** Characters are drawn 70 px tall (K7: pawn about 54, king about 71). */
 export const FIGHTER_SIZE = 70;
 
-/** Canvas for a fighter: feet (the collision centre) at (width / 2, feetY); room above for the HP bar, below for shadow and ring. */
-export const FIGHTER_SPRITE = { width: 120, height: 130, feetY: 108 } as const;
+/** Canvas for a fighter: feet (the collision centre) at (width / 2, feetY); room above for the HP bar, below for shadow, ring and a weapon aimed down. */
+export const FIGHTER_SPRITE = { width: 120, height: 150, feetY: 108 } as const;
 
 /** Moving bounce: peak lift (fraction of size) and period (ms); subtle on purpose. */
 const MOVE_LIFT = 0.03;
@@ -39,18 +42,37 @@ export interface Fighter {
   hp: number;
   isMe: boolean;
   moving: boolean;
+  /** Weapon tier held (index into WEAPONS) and the aim in view space (radians, 0 = right, y down). */
+  tier: number;
+  aim: number;
+  /** Hit squash in progress, from effects.hitSquash. */
+  hit: HitFx | null;
   /** Render clock (ms); drives idle breathing, blink and the move bounce. */
   timeMs: number;
 }
 
-/** Kit character on a contact shadow (C5) with a small HP bar above; the own player gets a gold ring on the ground. */
+/**
+ * Kit character on a contact shadow (C5) holding its weapon (behind the body when aiming up the screen, mirrored when
+ * aimed left), with a small HP bar above; the own player gets a gold ring on the ground.
+ */
 export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter): void {
   const cx = FIGHTER_SPRITE.width / 2;
   const cy = FIGHTER_SPRITE.feetY;
   const idle = idlePose(f.timeMs, f.side === "p1" ? 0 : 1);
-  const pose = f.moving
+  const walk = f.moving
     ? { ...idle, lift: MOVE_LIFT * Math.abs(Math.sin((f.timeMs / MOVE_BOUNCE_MS) * Math.PI)) }
     : idle;
+  const pose = { ...walk, aim: f.aim, ...f.hit };
+  // The weapon sits at rest geometry (ignores squash and lean) so the muzzle never shifts (characters.md section 7).
+  const holdWeapon = () => {
+    const grip = gripOffset(f.piece, f.aim, FIGHTER_SIZE);
+    ctx.save();
+    ctx.translate(grip.x, grip.y);
+    ctx.rotate(f.aim);
+    if (isFlipped(f.aim)) ctx.scale(1, -1);
+    drawWeapon(ctx, f.tier, naturalSize(f.tier), f.side);
+    ctx.restore();
+  };
 
   ctx.save();
   ctx.translate(cx, cy);
@@ -62,7 +84,9 @@ export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter): void {
     ctx.stroke();
   }
   drawShadow(ctx, FIGHTER_SIZE, pose);
+  if (isBehind(f.aim)) holdWeapon();
   drawCharacter(ctx, f.piece, PALETTE.team[f.side], pose, FIGHTER_SIZE);
+  if (!isBehind(f.aim)) holdWeapon();
   ctx.restore();
 
   const barW = 40;
@@ -76,32 +100,4 @@ export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter): void {
   ctx.globalAlpha = 1;
   ctx.fillStyle = frac > 0.5 ? PALETTE.earth.moss : frac > 0.25 ? PALETTE.earth.hayGold : PALETTE.blight.emberRed;
   ctx.fillRect(bx, by, barW * frac, barH);
-}
-
-/** Projectile colour per weapon tier (index into WEAPONS). */
-const PROJECTILE_COLORS = [
-  "#ffe27a", // Pistol
-  "#ffd0a0", // Revolver
-  "#ff5fd2", // Boing Blaster
-  "#5fe0ff", // Boomerang Gun
-  "#ffffff", // Submachine Gun
-  "#ffb347", // Pump Shotgun
-  "#ffb347", // Double-Barrel Shotgun
-  "#c58cff", // Burst Rifle
-  "#ff8c5a", // Assault Rifle
-  "#ff6b6b", // Marksman Rifle
-  "#d9e84c", // Light Machine Gun
-  "#7affc8", // Sniper Rifle
-  "#ff3b3b", // Laser Gun (hitscan, not normally in flight)
-  "#3a3a3a", // Grenade Launcher
-  "#ff7a1a", // Bazooka
-  "#cccccc", // Knife (melee, never in flight)
-];
-
-/** Splash weapons (Grenade Launcher, Bazooka) fire larger rounds than bullets. */
-export function projectileStyle(tier: number): { radius: number; color: string } {
-  return {
-    radius: WEAPONS[tier]?.splashRadius ? 8 : 3.5,
-    color: PROJECTILE_COLORS[tier] ?? "#ffffff",
-  };
 }

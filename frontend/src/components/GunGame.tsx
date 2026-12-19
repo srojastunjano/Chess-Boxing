@@ -53,8 +53,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
   const scale = useFitScale(fitRef);
 
   // The engine loop reads the latest server state through this ref instead of being rebuilt on every update.
-  const latest = useRef({ gunState, coverHp, projectiles });
-  latest.current = { gunState, coverHp, projectiles };
+  const latest = useRef({ gunState, coverHp, projectiles, aim: { x: 0, y: 0 } });
 
   const input = useGunInput({
     socket,
@@ -63,6 +62,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
     // Same rule as the server: breakable cover with no HP left no longer blocks movement.
     getCovers: () => COVERS.filter((c) => (latest.current.coverHp[c.id] ?? 1) > 0),
   });
+  latest.current = { gunState, coverHp, projectiles, aim: input.crosshair };
   const positionRef = input.positionRef;
   const reconcile = input.reconcile;
 
@@ -94,9 +94,10 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
       backgroundColor: Color.fromHex(PALETTE.earth.moss),
     });
     const other = playerColor === "p1" ? "p2" : "p1";
-    const sync = createScene(engine, playerColor);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sync = createScene(engine, playerColor, reducedMotion);
     engine.on("preupdate", (e) => {
-      const { gunState: g, coverHp: hp, projectiles: shots } = latest.current;
+      const { gunState: g, coverHp: hp, projectiles: shots, aim } = latest.current;
       sync(
         {
           me: g[playerColor],
@@ -104,6 +105,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
           myPosition: positionRef.current,
           coverHp: hp,
           projectiles: shots,
+          aim,
         },
         e.elapsed,
       );
