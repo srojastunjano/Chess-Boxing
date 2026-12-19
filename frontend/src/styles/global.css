@@ -332,3 +332,75 @@ h3 {
   flex-wrap: wrap;
   gap: 4px;
 }
+
+/* ---- Dev visual targets (/?target=<name>) ---- */
+
+.target-host {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 16px 20px 40px;
+  /* Paint the whole scrollable page, not only the first viewport. */
+  background: linear-gradient(to top right, var(--earth-soil-brown), var(--blight-ash-black));
+}
+
+.target-header {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin-bottom: 14px;
+}
+
+.target-header h1 {
+  margin: 0;
+}
+
+.target-header a,
+.target-index a {
+  color: var(--earth-hay-gold);
+}
+
+.target-index {
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+
+.target-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.target-swatch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 56px;
+  border: 3px solid var(--ink);
+  border-radius: 8px 5px 9px 6px;
+  overflow: hidden;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.target-swatch > span {
+  padding: 4px 6px;
+}
+
+.target-demo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.target-demo figure {
+  margin: 0;
+  text-align: center;
+}
+
+.target-demo figure > div {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  background: var(--board-light);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+}
