@@ -1,7 +1,7 @@
 // Pure, deterministic weapon and effect drawing. All progress arguments are 0..1; nothing reads the clock or Math.random.
 import { PALETTE, type TeamId } from "@chess-boxing/types/palette";
 import { WEAPONS } from "@chess-boxing/types/weapons";
-import { hash } from "../../../art/shapes";
+import { hash } from "../shapes";
 import { juice, MATERIALS, PROJ, SPRITES, type Part } from "./specs";
 
 type Ctx = CanvasRenderingContext2D;
@@ -292,4 +292,15 @@ export function drawSwipe(ctx: Ctx, range: number, progress: number): void {
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/** Muzzle offset from the grip in px, for weapon `index` drawn at `size` (as in drawWeapon) and aimed `aimRad` (0 = +x). Tracers start here. */
+export function muzzlePoint(index: number, size: number, aimRad: number): [number, number] {
+  const { grip, muzzle } = SPRITES[index];
+  const k = size / naturalSize(index);
+  const dx = (muzzle[0] - grip[0]) * k;
+  const dy = (muzzle[1] - grip[1]) * k;
+  const cos = Math.cos(aimRad);
+  const sin = Math.sin(aimRad);
+  return [dx * cos - dy * sin, dx * sin + dy * cos];
 }
