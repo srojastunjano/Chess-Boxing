@@ -210,6 +210,7 @@ Hex values live in `types/palette.ts`; that file is the single source for colors
 | `team.p2.base`         | `#C8402A` | Ember team clothing/base (P2, black)    |
 | `team.p2.shade`        | `#8A2A1B` | Ember team shading                      |
 | `team.p2.highlight`    | `#F07A2B` | Ember team highlight                    |
+| `team.p2.body`         | `#DC5D2B` | Ember main body fill (value-lifted; `team.p2.base` becomes its shade band) |
 
 ### Implementation order
 
@@ -270,3 +271,4 @@ Each item is a separate PR.
 | 2026-12-15 | Audio is out of scope for now (later pass); the phase transition has no gong yet. |
 | 2026-12-15 | Visual implementation order fixed as 9 separate PRs (docs and palette first, then UI foundation, character kit, chess board, arena terrain, in-arena characters, weapons, transition and mood arc, screens). |
 | 2026-12-15 | Character kit: pure canvas-2D draw functions (`drawCharacter`, `drawShadow`) for six pieces x two teams, driven by a `Pose` (squash, lift, lean, aim, expression, blink); wobble comes from a seeded hash so frames are deterministic; skin/skinShade palette tokens added; HUD portraits use it; dev-only gallery at `/?gallery`. |
+| 2026-12-19 | Character kit upgrades (owner-accepted art-bible proposals): `team.p2.body` token (ember main fill lifted, `team.p2.base` becomes the shade band; 2.05:1 against forest); redundant team cues on all six pieces (forest rounded leaf shapes and soft rim, ember angular horn/flame shapes, zig-zag hem and hard rim); parchment halo outside the ink outline so characters read on the opposite-half ground; hop loop 700 ms and hit loop 600 ms; new poses (`runPose`, `recoilPose`, `reloadPose`, `deathPose`, `spawnPose`, `tierUpPose`, `lungePose`, `slumpPose`), `facing`, `ko` and `dizzy` expressions. |

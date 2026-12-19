@@ -12,7 +12,7 @@ export const PALETTE = {
   board: { light: "#E2C27D", dark: "#8B5E3C" },
   team: {
     p1: { name: "forest", base: "#2F5D3A", shade: "#1F3F27", highlight: "#5C8F5A" },
-    p2: { name: "ember", base: "#C8402A", shade: "#8A2A1B", highlight: "#F07A2B" },
+    p2: { name: "ember", base: "#C8402A", shade: "#8A2A1B", highlight: "#F07A2B", body: "#DC5D2B" }, // body: base and highlight mixed 50%; the lifted main fill (base becomes the shade band)
   },
 } as const;
 
