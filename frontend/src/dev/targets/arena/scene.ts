@@ -24,13 +24,15 @@ export interface Cache {
 }
 
 const SIZE = 64;
+const demoTree = COVERS.find((c) => c.kind === "tree" && c.id < COVERS.length / 2)!;
+const demoTreeMirror = COVERS.find((c) => c.x === W - demoTree.x - demoTree.w && c.y === H - demoTree.y - demoTree.h)!;
 const CHARS: { piece: Piece; team: "p1" | "p2"; x: number; y: number }[] = [
   // inset so the sprite is not clipped by the arena edge in either view; the real spawn is the corner point
   { piece: "king", team: "p1", x: P1_SPAWN.x, y: P1_SPAWN.y - 44 },
   { piece: "queen", team: "p2", x: P2_SPAWN.x, y: P2_SPAWN.y + 44 },
-  // standing just north of a tree on each half: the canopy overhang must draw over the feet (depth sort by y)
-  { piece: "rook", team: "p1", x: COVERS[10]!.x + 30, y: COVERS[10]!.y - 2 },
-  { piece: "pawn", team: "p2", x: COVERS[26]!.x + 30, y: COVERS[26]!.y - 2 },
+  // standing just north of a tree on each half (the P1 tree and its 180-degree mirror): the canopy overhang must draw over the feet (depth sort by y)
+  { piece: "rook", team: "p1", x: demoTree.x + 30, y: demoTree.y - 2 },
+  { piece: "pawn", team: "p2", x: demoTreeMirror.x + 30, y: demoTreeMirror.y - 2 },
 ];
 
 /** Ground is painted once; cover art is re-rendered only when the stage or shadow length changes. */
