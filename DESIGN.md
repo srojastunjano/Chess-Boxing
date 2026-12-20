@@ -210,6 +210,7 @@ Hex values live in `types/palette.ts`; that file is the single source for colors
 | `team.p2.base`         | `#C8402A` | Ember team clothing/base (P2, black)    |
 | `team.p2.shade`        | `#8A2A1B` | Ember team shading                      |
 | `team.p2.highlight`    | `#F07A2B` | Ember team highlight                    |
+| `team.p2.body`         | `#DC5D2B` | Ember main body fill (value-lifted; `team.p2.base` becomes its shade band) |
 
 ### Implementation order
 
@@ -272,3 +273,4 @@ Each item is a separate PR.
 | 2026-12-15 | Character kit: pure canvas-2D draw functions (`drawCharacter`, `drawShadow`) for six pieces x two teams, driven by a `Pose` (squash, lift, lean, aim, expression, blink); wobble comes from a seeded hash so frames are deterministic; skin/skinShade palette tokens added; HUD portraits use it; dev-only gallery at `/?gallery`. |
 | 2026-12-19 | Arena terrain and cover in the game: the ground and per-half cover art come from the art bible (`frontend/src/art/arena/`). One shared ground seed; a cover looks living or charred by the sign of the vitality field at its center (E2). Cover outline is about half the character weight (C10). Broken cover simply disappears (no stage-3 remnant in the game, E3 skipped); no buried board nod (E8). Mood and tint come in a later PR. |
 | 2026-12-19 | Weapon art decisions W1-W9 adopted (sprite contract {w,h,grip,muzzle}, one team-tinted accent per weapon, trail/flash/splat formulas, damage-number bands, tier-up and kill-confirm timings, laser 90 ms, knife swipe 140 ms with hit at 70 ms, tracers drawn from the gun muzzle (visual only), ammo readout with low-ammo at 25%, visual caps of 12 projectiles per player and 40 total); see `docs/art/weapons.md`. Sprites and effect draw code live in `frontend/src/art/weapons/` (dev target imports them); arena and HUD wiring follows in separate PRs. |
+| 2026-12-19 | Character kit upgrades (owner-accepted art-bible proposals): `team.p2.body` token (ember main fill lifted, `team.p2.base` becomes the shade band; 2.05:1 against forest); redundant team cues on all six pieces (forest rounded leaf shapes and soft rim, ember angular horn/flame shapes, zig-zag hem and hard rim); parchment halo outside the ink outline so characters read on the opposite-half ground; hop loop 700 ms and hit loop 600 ms; new poses (`runPose`, `recoilPose`, `reloadPose`, `deathPose`, `spawnPose`, `tierUpPose`, `lungePose`, `slumpPose`), `facing`, `ko` and `dizzy` expressions. |
