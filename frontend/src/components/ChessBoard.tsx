@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import type { MouseEvent } from "react";
-import "@chrisoakman/chessboardjs/dist/chessboard-1.0.0.min.css";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, MouseEvent, RefObject } from "react";
+import { Panel } from "./ui/Panel";
+import { BoardArt } from "./board/BoardArt";
+import { GhostSprite, PieceSprite } from "./board/Sprites";
+import { checkedKing, clickSquare, diffBoards, displayPos, displaySquares, parseFen, turnOf, type MoveDiff } from "./board/chess";
+import { frameWidth, squareSize } from "./board/paint";
+import "./board/board.css";
 
 export interface ChessBoardProps {
   fen: string;
@@ -12,17 +17,6 @@ export interface ChessBoardProps {
   /** Message from a rejected move (e.g. from useChessGame().error). Defaults to nothing. */
   error?: string | null;
 }
-
-/** Minimal typing for the chessboard.js instance (bundled types are incomplete). */
-interface Board {
-  position(fen: string, useAnimation?: boolean): void;
-  orientation(side: "white" | "black"): void;
-  resize(): void;
-  destroy(): void;
-}
-type BoardFactory = (el: HTMLElement, config: Record<string, unknown>) => Board;
-
-const PIECE_URL = "https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png";
 
 export function formatTime(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -43,86 +37,151 @@ function statusText(status?: string): string | null {
   return STATUS_TEXT[status] ?? status;
 }
 
-export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gameStatus, error }: ChessBoardProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const boardRef = useRef<Board | null>(null);
-  const fenRef = useRef(fen);
-  const colorRef = useRef(playerColor);
-  fenRef.current = fen;
-  colorRef.current = playerColor;
-  const [selected, setSelected] = useState<string | null>(null);
-
-  // Create the board once; chessboard.js needs window.jQuery before it loads, so import dynamically.
-  useEffect(() => {
-    let cancelled = false;
-    const el = containerRef.current;
+/** Fits the board under the HUD (`--hud-height`, inherited from the page) and re-fits on resize. */
+function useSquareSize(ref: RefObject<HTMLElement | null>): number {
+  const [sq, setSq] = useState(68);
+  useLayoutEffect(() => {
+    const el = ref.current;
     if (!el) return;
-    void (async () => {
-      const jq = (await import("jquery")).default;
-      (window as unknown as { jQuery: unknown; $: unknown }).jQuery = jq;
-      (window as unknown as { $: unknown }).$ = jq;
-      // @ts-expect-error chessboard.js ships no type declarations; it registers window.Chessboard.
-      await import("@chrisoakman/chessboardjs/dist/chessboard-1.0.0.min.js");
-      if (cancelled) return;
-      const factory = (window as unknown as { Chessboard: BoardFactory }).Chessboard;
-      boardRef.current = factory(el, {
-        position: fenRef.current,
-        orientation: colorRef.current === "w" ? "white" : "black",
-        draggable: false,
-        pieceTheme: PIECE_URL,
-      });
-    })();
-    return () => {
-      cancelled = true;
-      boardRef.current?.destroy();
-      boardRef.current = null;
+    const fit = () => {
+      const hud = parseFloat(getComputedStyle(el).getPropertyValue("--hud-height")) || 0;
+      setSq(squareSize(window.innerWidth, window.innerHeight, hud));
     };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [ref]);
+  return sq;
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
   }, []);
+  return reduced;
+}
 
-  useEffect(() => {
-    boardRef.current?.position(fen);
+const seedOf = (square: string): number => (square.charCodeAt(0) - 97) * 8 + Number(square[1]);
+
+export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gameStatus, error }: ChessBoardProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sq = useSquareSize(rootRef);
+  const frame = frameWidth(sq);
+  const reduced = usePrefersReducedMotion();
+  const [selected, setSelected] = useState<string | null>(null);
+  // The latest move, found by diffing each new position against the previous one.
+  const [shown, setShown] = useState<{ fen: string; diff: MoveDiff | null }>({ fen, diff: null });
+  if (shown.fen !== fen) {
+    setShown({ fen, diff: diffBoards(parseFen(shown.fen), parseFen(fen)) });
     setSelected(null);
-  }, [fen]);
+  }
+  const diff = shown.diff;
 
-  useEffect(() => {
-    boardRef.current?.orientation(playerColor === "w" ? "white" : "black");
-  }, [playerColor]);
+  const board = useMemo(() => parseFen(fen), [fen]);
+  const turn = turnOf(fen);
+  const text = statusText(gameStatus);
+  const checkSquare = checkedKing(board, turn);
+
+  // Hop offsets for pieces that just arrived (origin minus destination, in squares).
+  const hops = useMemo(() => {
+    const out: Record<string, { dx: number; dy: number }> = {};
+    for (const m of reduced ? [] : (diff?.moves ?? [])) {
+      const from = displayPos(m.from, playerColor);
+      const to = displayPos(m.to, playerColor);
+      out[m.to] = { dx: from.col - to.col, dy: from.row - to.row };
+    }
+    return out;
+  }, [diff, playerColor, reduced]);
+  const captor = diff && diff.captured.length > 0 ? diff.moves[0].to : null;
+  const ghosts = reduced ? [] : (diff?.captured ?? []);
+  // Castling highlights the king's squares.
+  const lastMoved = diff && (diff.moves.find((m) => m.piece[1] === "K") ?? diff.moves[0]);
+  const lastMove = lastMoved ? [lastMoved.from, lastMoved.to] : [];
 
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
-    const sq = (e.target as HTMLElement).closest<HTMLElement>("[data-square]")?.dataset.square;
-    if (!sq) return;
-    const turn = fenRef.current.split(" ")[1];
-    const over = statusText(gameStatus) !== null;
-    if (over) return;
-    if (selected === null) {
-      // Only select a piece belonging to the player, on their turn.
-      const piece = (e.target as HTMLElement).closest("[data-piece]")?.getAttribute("data-piece");
-      if (turn === playerColor && piece?.startsWith(playerColor)) setSelected(sq);
-    } else if (sq === selected) {
-      setSelected(null);
-    } else {
-      onMove(selected, sq);
-      setSelected(null);
-    }
+    const square = (e.target as HTMLElement).closest<HTMLElement>("[data-square]")?.dataset.square;
+    if (!square) return;
+    const result = clickSquare({ board, turn, playerColor, selected, square, gameOver: text !== null });
+    setSelected(result.selected);
+    if (result.move) onMove(result.move.from, result.move.to);
   };
 
-  const text = statusText(gameStatus);
-  const turn = fen.split(" ")[1];
   const top = playerColor === "w" ? "b" : "w";
   const clock = (c: "w" | "b") => (
-    <div style={{ fontFamily: "monospace", fontWeight: turn === c ? "bold" : "normal" }}>
+    <div className={`cb-clock${turn === c ? " cb-clock--turn" : ""}`}>
       {c === "w" ? "White" : "Black"}: {formatTime(c === "w" ? whiteTime : blackTime)}
     </div>
   );
+  const coordStyle = { fontSize: Math.min(14, Math.round(frame * 0.55)) };
+  const files = playerColor === "w" ? "abcdefgh" : "hgfedcba";
+  const ranks = playerColor === "w" ? "87654321" : "12345678";
+  const status = text ?? (checkSquare ? "Check!" : null);
 
   return (
-    <div style={{ width: 400 }}>
+    <div ref={rootRef} className="cb" style={{ "--sq": `${sq}px`, "--frame": `${frame}px` } as CSSProperties}>
       {clock(top)}
-      <div ref={containerRef} onClick={handleClick} />
+      <Panel variant="wood" className="cb-frame">
+        <div className="cb-grid" style={{ width: sq * 8, height: sq * 8 }} onClick={handleClick}>
+          <BoardArt sq={sq} view={playerColor} lastMove={lastMove} selected={selected} checkSquare={checkSquare} />
+          {displaySquares(playerColor).map((name, i) => {
+            const code = board[name];
+            const ghost = ghosts.find((g) => g.square === name);
+            const hop = hops[name];
+            return (
+              <div
+                key={name}
+                className={`cb-sq${hop || ghost ? " cb-sq--anim" : ""}`}
+                data-square={name}
+                style={{ left: (i % 8) * sq, top: Math.floor(i / 8) * sq, width: sq, height: sq }}
+              >
+                {ghost && <GhostSprite code={ghost.piece} sq={sq} />}
+                {code && (
+                  <PieceSprite
+                    key={hop ? `${code}-arrived` : code}
+                    code={code}
+                    sq={sq}
+                    seed={seedOf(name)}
+                    hop={hop}
+                    victor={name === captor}
+                    checked={name === checkSquare}
+                    lifted={name === selected}
+                    idle={!reduced && text === null && code[0] === turn}
+                    motion={!reduced}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {[...files].map((f, i) => (
+          <span key={f} className="cb-coord" style={{ ...coordStyle, left: frame + 3 + (i + 0.5) * sq - 4, bottom: Math.max(2, (frame - coordStyle.fontSize) / 2 - 2) }}>
+            {f}
+          </span>
+        ))}
+        {[...ranks].map((r, i) => (
+          <span key={r} className="cb-coord" style={{ ...coordStyle, left: Math.max(2, (frame - 8) / 2 - 2), top: frame + 3 + (i + 0.5) * sq - coordStyle.fontSize / 2 }}>
+            {r}
+          </span>
+        ))}
+      </Panel>
       {clock(playerColor)}
-      {selected && <div>Selected: {selected}</div>}
-      {text && <div role="status" style={{ fontWeight: "bold" }}>{text}</div>}
-      {error && <div role="alert" style={{ color: "crimson" }}>{error}</div>}
+      <div className="cb-msg">
+        {selected && <div>Selected: {selected}</div>}
+        {status && (
+          <div role="status" className="cb-note cb-note--status" style={{ fontWeight: "bold" }}>
+            {status}
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="cb-note cb-note--error">
+            {error}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

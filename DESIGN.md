@@ -147,6 +147,7 @@ Exact speeds, fire rates, magazine sizes and reload times live in `types/weapons
 - Squares: hand-painted hay gold (light) and soil brown (dark) with visible texture and slightly wobbly edges. Moss creeps on the forest team's corners and ash on the ember team's corners. Thick painted wooden frame.
 - Pieces are the same team-colored characters used in the arena.
 - Animation: subtle idle breathing squash; moves hop with squash-and-stretch; a capture flattens the captured piece in a comic "poof" while the capturer does a small victory hop; check makes the checked king sweat and shake; checkmate gets a bigger finale.
+- Implemented (`frontend/src/components/ChessBoard.tsx`, `components/board/`): painted squares with seeded edge wobble (at most 1.5 px) and brush strokes, moss on white's corners (a1, h1) and ash on black's (a8, h8), wood Panel frame with coordinates, last-move hatch, selection outline, check glow. Moves, captures (victim flattens and poofs, capturer does a victory hop) and check (sweat face, 2 px shake) are animated; idle breathing runs only on the side to move; reduced motion cuts them. Click-to-move only; legal-move dots, capture brackets, side rails and the checkmate finale are not built yet. `board.dark` was lightened so the ink outline reads at 3:1 against it.
 
 ### Characters
 
@@ -203,7 +204,7 @@ Hex values live in `types/palette.ts`; that file is the single source for colors
 | `blight.emberRed`      | `#C8402A` | Dark half                               |
 | `blight.moltenOrange`  | `#F07A2B` | Dark half                               |
 | `board.light`          | `#E2C27D` | Chess light squares                     |
-| `board.dark`           | `#8B5E3C` | Chess dark squares                      |
+| `board.dark`           | `#9A6B45` | Chess dark squares (ink outline 3.52:1) |
 | `team.p1.base`         | `#2F5D3A` | Forest team clothing/base (P1, white)   |
 | `team.p1.shade`        | `#1F3F27` | Forest team shading                     |
 | `team.p1.highlight`    | `#5C8F5A` | Forest team highlight                   |
@@ -275,3 +276,4 @@ Each item is a separate PR.
 | 2026-12-19 | Weapon art decisions W1-W9 adopted (sprite contract {w,h,grip,muzzle}, one team-tinted accent per weapon, trail/flash/splat formulas, damage-number bands, tier-up and kill-confirm timings, laser 90 ms, knife swipe 140 ms with hit at 70 ms, tracers drawn from the gun muzzle (visual only), ammo readout with low-ammo at 25%, visual caps of 12 projectiles per player and 40 total); see `docs/art/weapons.md`. Sprites and effect draw code live in `frontend/src/art/weapons/` (dev target imports them); arena and HUD wiring follows in separate PRs. |
 | 2026-12-19 | Character kit upgrades (owner-accepted art-bible proposals): `team.p2.body` token (ember main fill lifted, `team.p2.base` becomes the shade band; 2.05:1 against forest); redundant team cues on all six pieces (forest rounded leaf shapes and soft rim, ember angular horn/flame shapes, zig-zag hem and hard rim); parchment halo outside the ink outline so characters read on the opposite-half ground; hop loop 700 ms and hit loop 600 ms; new poses (`runPose`, `recoilPose`, `reloadPose`, `deathPose`, `spawnPose`, `tierUpPose`, `lungePose`, `slumpPose`), `facing`, `ko` and `dizzy` expressions. |
 | 2026-12-19 | Screens implemented from the screens mock with data the client has: hanging wood sign with a native single-textbox room code, waiting screen with copy code and silhouette opponent, victory with ribbon, poses and key-row emphasis per win reason (players named "Player 1/2", since the client does not know which one it is), connection overlay with a ring counting down to the next reconnect attempt. Not built (needs data the client lacks): opponent-left state, "You lose" variant, joining/not-found states on the sign, 30 s rejoin grace ring. `/?target=screens` now renders the production components. |
+| 2026-12-19 | Chess board built as designed in the 2026-12-15 entry (chessboardjs and jQuery removed). Owner decisions: `board.dark` lightened to `#9A6B45` so the character outline reads at 3:1 on dark squares (ui.md proposal 5); idle breathing only on the side to move (part of proposal 7); other proposals adopted as written. Side rails, capture brackets, legal-move dots and the checkmate finale follow in later PRs. |
