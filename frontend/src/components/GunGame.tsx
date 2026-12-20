@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Color, DisplayMode, Engine } from "excalibur";
+import { PALETTE } from "@chess-boxing/types/palette";
 import type { ProjectileState } from "../../../types/index";
 import {
   ARENA_HEIGHT,
@@ -8,7 +9,6 @@ import {
   PLAYER_RADIUS,
   type PlayerGunState,
 } from "../game/arena";
-import { GROUND_COLOR } from "../game/draw";
 import { createScene } from "../game/scene";
 import { useGunInput, type GunInputSocket } from "../hooks/useGunInput";
 import { GunHud } from "./GunHud";
@@ -89,7 +89,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
       width: ARENA_WIDTH,
       height: ARENA_HEIGHT,
       displayMode: DisplayMode.Fixed,
-      backgroundColor: Color.fromHex(GROUND_COLOR),
+      backgroundColor: Color.fromHex(PALETTE.earth.moss),
     });
     const other = playerColor === "p1" ? "p2" : "p1";
     const sync = createScene(engine);
@@ -126,7 +126,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
               transform: `scale(${scale})`,
               transformOrigin: "top left",
               cursor: "none",
-              background: GROUND_COLOR,
+              background: PALETTE.earth.moss,
             }}
             onMouseMove={input.onMouseMove}
             onClick={input.onShoot}
