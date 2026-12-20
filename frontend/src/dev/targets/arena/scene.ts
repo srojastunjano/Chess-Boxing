@@ -4,9 +4,9 @@ import { PALETTE as P } from "@chess-boxing/types/palette";
 import type { Piece } from "@chess-boxing/types/weapons";
 import { drawCharacter, drawShadow } from "../../../art/drawCharacter";
 import { idlePose } from "../../../art/pose";
-import { PAD, renderCover, type Stage } from "./cover";
-import { css, rgb } from "./field";
-import { paintGround, vitality } from "./ground";
+import { PAD, renderCover, type Stage } from "../../../art/arena/cover";
+import { css, rgb } from "../../../art/arena/field";
+import { paintGround, vitality } from "../../../art/arena/ground";
 import { drawMood, shadowLength, type Phase } from "./mood";
 
 export interface Opts {

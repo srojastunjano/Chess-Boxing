@@ -2,11 +2,10 @@ import { Actor, Canvas, Circle, Color, type Engine, vec } from "excalibur";
 import { WEAPONS } from "@chess-boxing/types/weapons";
 import type { ProjectileState } from "../../../types/index";
 import { ARENA_HEIGHT, ARENA_WIDTH, COVER_MAX_HP, COVERS, type PlayerGunState, type Vec2 } from "./arena";
+import { drawCover, PAD } from "../art/arena/cover";
+import { paintGround, vitality } from "../art/arena/ground";
 import {
-  COVER_PAD,
   coverStage,
-  drawCover,
-  drawGround,
   drawPlayer,
   PLAYER_SPRITE,
   projectileStyle,
@@ -28,6 +27,9 @@ export interface SceneView {
 const OPPONENT_SMOOTH_MS = 40;
 const OPPONENT_SNAP_PX = 150;
 
+/** Gun phase casts long dusk shadows (DESIGN.md 8, mood arc). */
+const COVER_SHADOW_LEN = 1.8;
+
 const Z = { ground: 0, cover: 1, projectile: 2, player: 3 };
 
 function pieceOf(tier: number) {
@@ -42,10 +44,11 @@ export function createScene(engine: Engine): (view: SceneView, dtMs: number) => 
     height: ARENA_HEIGHT,
     z: Z.ground,
   });
-  ground.graphics.use(new Canvas({ width: ARENA_WIDTH, height: ARENA_HEIGHT, cache: true, draw: drawGround }));
+  ground.graphics.use(new Canvas({ width: ARENA_WIDTH, height: ARENA_HEIGHT, cache: true, draw: paintGround }));
   engine.add(ground);
 
-  // Breakable cover is redrawn per damage stage; each stage's graphic is built once, on first use.
+  // Cover art overhangs its rect by PAD. Breakable cover is redrawn per damage stage; each stage's graphic is built
+  // once, on first use. One shared ground field decides living vs charred look from the vitality sign at the cover's center.
   const covers = COVERS.map((c) => {
     const actor = new Actor({
       pos: vec(c.x + c.w / 2, c.y + c.h / 2),
@@ -53,15 +56,19 @@ export function createScene(engine: Engine): (view: SceneView, dtMs: number) => 
       height: c.h,
       z: Z.cover,
     });
+    const blight = vitality(c.x + c.w / 2, c.y + c.h / 2) < 0;
     const stages = new Map<CoverStage, Canvas>();
     const show = (stage: CoverStage) => {
       let g = stages.get(stage);
       if (!g) {
         g = new Canvas({
-          width: c.w + COVER_PAD * 2,
-          height: c.h + COVER_PAD * 2,
+          width: c.w + PAD * 2,
+          height: c.h + PAD * 2,
           cache: true,
-          draw: (ctx) => drawCover(ctx, c, stage),
+          draw: (ctx) => {
+            ctx.translate(PAD, PAD);
+            drawCover(ctx, c, stage, blight, COVER_SHADOW_LEN);
+          },
         });
         stages.set(stage, g);
       }

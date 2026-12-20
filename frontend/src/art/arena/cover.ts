@@ -2,7 +2,7 @@
 // Pure draw code: same inputs, same pixels. Art is drawn with the collision rect's top-left at the origin.
 import type { Cover } from "@chess-boxing/types/arena";
 import { PALETTE as P } from "@chess-boxing/types/palette";
-import { hash } from "../../../art/shapes";
+import { hash } from "../shapes";
 import { css, mix, rgb, type RGB } from "./field";
 
 export type Stage = 0 | 1 | 2 | 3;

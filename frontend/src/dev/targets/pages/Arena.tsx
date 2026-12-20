@@ -1,6 +1,6 @@
 import { ARENA_HEIGHT, ARENA_WIDTH } from "@chess-boxing/types/arena";
 import { useEffect, useRef, useState } from "react";
-import type { Stage } from "../arena/cover";
+import type { Stage } from "../../../art/arena/cover";
 import type { Phase } from "../arena/mood";
 import { buildCache, drawScene, type Cache, type Opts } from "../arena/scene";
 import { DesignCanvas } from "../TargetHost";

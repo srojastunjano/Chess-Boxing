@@ -1,7 +1,7 @@
 // Mood layer: per-phase grade, tier darkening and the king-tier finale. All values are Proposals (docs/art/environment.md 5).
 import { ARENA_HEIGHT as H, ARENA_WIDTH as W } from "@chess-boxing/types/arena";
 import { PALETTE as P } from "@chess-boxing/types/palette";
-import { css, rgb, type RGB } from "./field";
+import { css, rgb, type RGB } from "../../../art/arena/field";
 
 export type Phase = "chess" | "gun";
 
