@@ -281,7 +281,7 @@ Everything below is a **Proposal**: it is not yet in DESIGN.md. Owner decides; a
 
 | # | Proposal | Section | Needs |
 |---:|---|---|---|
-| 1 | Add redundant team cues: value gap of at least 2:1 on main fill, rounded leaf vs angular horn shape motifs, rim style | 4 | Owner decision, then a character-kit PR (`frontend/src/art/`) |
+| 1 | Add redundant team cues: value gap of at least 2:1 on main fill, rounded leaf vs angular horn shape motifs, rim style | 4 | **Adopted** and implemented in the character kit (`frontend/src/art/`), see [characters.md](characters.md#4-team-identity) |
 | 2 | Value bands and local-contrast ratios per layer | 3, 6 | Playtest tuning |
 | 3 | Mood overlay blend modes, colors and opacities per phase | 6 | Owner and playtest (DESIGN section 10) |
 | 4 | Tier-darkening curve and cap (0 to 0.32) | 6 | Owner and playtest (DESIGN section 10) |

@@ -13,7 +13,8 @@ open docs/art/studies/arena-ground.html            # p5 ground study (needs netw
 | Piece | File | Role |
 |---|---|---|
 | Arena mock target | `frontend/src/dev/targets/pages/Arena.tsx` | Controls and canvas, title "Arena mock" |
-| Draw helpers (pure) | `frontend/src/dev/targets/arena/{field,ground,cover,mood,scene}.ts` | Vitality field and ramp, ground bake, cover art, mood, composition |
+| Draw helpers (pure) | `frontend/src/art/arena/{field,ground,cover}.ts` | Vitality field and ramp, ground bake, cover art; used by the game and the target |
+| Mood and composition | `frontend/src/dev/targets/arena/{mood,scene}.ts` | Mood and target-only composition (mood not yet in the game) |
 | Ground study | `docs/art/studies/arena-ground.{md,html}` | Philosophy and the generative viewer (p5, standalone) |
 
 ![Arena mock, chess phase, tier 1](img/arena-chess-tier1.png)

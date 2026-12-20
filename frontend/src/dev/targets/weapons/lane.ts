@@ -8,8 +8,8 @@ import { hitPose, idlePose } from "../../../art/pose";
 import { hash } from "../../../art/shapes";
 import {
   drawBeam, drawDamageNumber, drawHitSplat, drawMuzzleFlash, drawProjectile, drawSwipe, drawTrail, naturalSize, drawWeapon,
-} from "./draw";
-import { BEAM_MS, FRAME_MS, juice, PROJ, SPRITES, SWIPE_MS, TRAIL_S } from "./specs";
+} from "../../../art/weapons/draw";
+import { BEAM_MS, FRAME_MS, juice, PROJ, SPRITES, SWIPE_MS, TRAIL_S } from "../../../art/weapons/specs";
 
 export const LANE_W = 720;
 export const LANE_H = 380;

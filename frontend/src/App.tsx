@@ -7,6 +7,7 @@ import { HomeScreen } from "./components/HomeScreen";
 import { HudStrip, type HudPlayer } from "./components/HudStrip";
 import { PhaseBanner } from "./components/PhaseBanner";
 import { VictoryScreen, type MatchStats, type WinReason } from "./components/VictoryScreen";
+import { WaitingScreen } from "./components/WaitingScreen";
 import { useChessGame } from "./hooks/useChessGame";
 import { useWebSocket } from "./hooks/useWebSocket";
 
@@ -105,7 +106,7 @@ export function App() {
       {serverError && <p role="alert">{serverError}</p>}
       {screen === "home" && suggestedCode && <p>New room code: {suggestedCode}</p>}
       {screen === "home" && <HomeScreen disabled={ws.status !== "connected"} onJoin={join} />}
-      {screen === "waiting" && <p>Waiting for opponent... (room {roomCode})</p>}
+      {screen === "waiting" && <WaitingScreen roomCode={roomCode} />}
       {screen === "game" && (
         <div className="game-layout">
           <HudStrip

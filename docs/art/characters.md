@@ -1,6 +1,6 @@
 # Characters and Animation
 
-Chapter of the [Art Bible](README.md). Rules for the six piece characters, their faces, team identity, poses and animation. [DESIGN.md section 8](../../DESIGN.md#characters) is the source of truth; anything new is labelled **Proposal** and collected in [Open decisions](#9-open-decisions). Colors are palette tokens (`types/palette.ts`); numbers below were read from `frontend/src/art/` or measured by pixel scan on the target page.
+Chapter of the [Art Bible](README.md). Rules for the six piece characters, their faces, team identity, poses and animation. [DESIGN.md section 8](../../DESIGN.md#characters) is the source of truth; anything new is labelled **Proposal** and collected in [Open decisions](#9-open-decisions). Proposals 1 to 5 (team cues, timings, new poses, `facing`, `ko` and `dizzy`) are **adopted** and implemented in the kit (`frontend/src/art/`); the text of sections 4 to 6 still says Proposal where it was written before the kit PR. Colors are palette tokens (`types/palette.ts`); numbers below were read from `frontend/src/art/` or measured by pixel scan on the target page.
 
 Live reference: `npm run dev`, then `/?target=characters` (page `frontend/src/dev/targets/pages/Characters.tsx`, real `drawCharacter` and `pose.ts`). Kit gallery: `/?gallery`.
 
@@ -208,10 +208,10 @@ Character review checklist (adds to [README 14](README.md#14-art-review-checklis
 
 | # | Proposal | Section | Needs |
 |---:|---|---|---|
-| 1 | Add `team.p2.body` token (value-lifted ember) and the rim, motif and hem cues for all six pieces | 4 | Owner, then a kit PR (`frontend/src/art/`) |
-| 2 | Hop 700 ms and hit 600 ms loops. Hit: README says about 80 ms squish and 250 settle (about 330 total); `HIT_SQUASH` peaks at progress 0.1, so 80 ms needs 800 ms. 600 ms (peak at 60 ms) is the compromise; owner picks | 6 | Owner or playtest |
-| 3 | New `pose.ts` functions: `runPose`, `recoilPose`, `reloadPose`, `deathPose`, `spawnPose`, `tierUpPose`, `lungePose`, `slumpPose` | 6 | Kit PR |
-| 4 | `facing` on `Pose` (flip for knight muzzle, cape) | 6 | Kit PR |
-| 5 | `ko` and `dizzy` expressions | 5 | Kit PR |
+| 1 | Add `team.p2.body` token (value-lifted ember) and the rim, motif and hem cues for all six pieces | 4 | **Adopted**: `team.p2.body`, `drawCharacter` (rim, motifs, hem), plus a parchment halo outside the outline (environment E7) |
+| 2 | **Adopted** (`POSE_MS`). Hop 700 ms and hit 600 ms loops. Hit: README says about 80 ms squish and 250 settle (about 330 total); `HIT_SQUASH` peaks at progress 0.1, so 80 ms needs 800 ms. 600 ms (peak at 60 ms) is the compromise; owner picks | 6 | Owner or playtest |
+| 3 | New `pose.ts` functions: `runPose`, `recoilPose`, `reloadPose`, `deathPose`, `spawnPose`, `tierUpPose`, `lungePose`, `slumpPose` | 6 | **Adopted** |
+| 4 | `facing` on `Pose` (flip for knight muzzle, cape) | 6 | **Adopted** (knight only; the cape is symmetric) |
+| 5 | `ko` and `dizzy` expressions | 5 | **Adopted** |
 | 6 | Weapon hold: pivot P, grip 0.28, rear hand 0.16, converging arms, muzzle invariant | 7 | Weapons chapter |
 | 7 | Arena `size` 70 (pawn 54 px, king 71 px) | 2 | README open decision 6 |
