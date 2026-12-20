@@ -1,10 +1,10 @@
+import { PALETTE } from "@chess-boxing/types/palette";
 import { PLAYER_MAX_HP, WEAPONS, type Piece } from "@chess-boxing/types/weapons";
+import { drawCharacter, drawShadow } from "../art/drawCharacter";
+import { idlePose } from "../art/pose";
 import { PLAYER_RADIUS } from "./arena";
 
 /** Pure canvas-2D drawing helpers; game/scene.ts wraps them in Excalibur actors. */
-
-export const P1_COLOR = "#ffffff";
-export const P2_COLOR = "#d94141";
 
 export const PIECE_GLYPH: Record<Piece, string> = {
   pawn: "♟",
@@ -23,50 +23,59 @@ export function coverStage(hp: number, maxHp: number): CoverStage {
   return f > 2 / 3 ? 0 : f > 1 / 3 ? 1 : 2;
 }
 
-/** Canvas size for a player sprite; the piece is centred, the HP bar sits above it. */
-export const PLAYER_SPRITE = { width: 64, height: 72 } as const;
+/** Characters are drawn 70 px tall (K7: pawn about 54, king about 71). */
+export const FIGHTER_SIZE = 70;
 
-export interface PlayerSprite {
+/** Canvas for a fighter: feet (the collision centre) at (width / 2, feetY); room above for the HP bar, below for shadow and ring. */
+export const FIGHTER_SPRITE = { width: 120, height: 130, feetY: 108 } as const;
+
+/** Moving bounce: peak lift (fraction of size) and period (ms); subtle on purpose. */
+const MOVE_LIFT = 0.03;
+const MOVE_BOUNCE_MS = 260;
+
+export interface Fighter {
   piece: Piece;
   side: "p1" | "p2";
   hp: number;
   isMe: boolean;
+  moving: boolean;
+  /** Render clock (ms); drives idle breathing, blink and the move bounce. */
+  timeMs: number;
 }
 
-/** Chess piece in the side colour on a soft base disc, with an HP bar above. */
-export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerSprite): void {
-  const cx = PLAYER_SPRITE.width / 2;
-  const cy = PLAYER_SPRITE.height - 32;
+/** Kit character on a contact shadow (C5) with a small HP bar above; the own player gets a gold ring on the ground. */
+export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter): void {
+  const cx = FIGHTER_SPRITE.width / 2;
+  const cy = FIGHTER_SPRITE.feetY;
+  const idle = idlePose(f.timeMs, f.side === "p1" ? 0 : 1);
+  const pose = f.moving
+    ? { ...idle, lift: MOVE_LIFT * Math.abs(Math.sin((f.timeMs / MOVE_BOUNCE_MS) * Math.PI)) }
+    : idle;
 
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.beginPath();
-  ctx.arc(cx, cy, PLAYER_RADIUS, 0, Math.PI * 2);
-  ctx.fill();
-  if (p.isMe) {
-    ctx.strokeStyle = "#ffd84a";
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (f.isMe) {
+    ctx.strokeStyle = PALETTE.earth.hayGold;
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, PLAYER_RADIUS + 3, (PLAYER_RADIUS + 3) * 0.45, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-
-  ctx.font = '34px "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", serif';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#111";
-  ctx.strokeText(PIECE_GLYPH[p.piece], cx, cy - 1);
-  ctx.fillStyle = p.side === "p1" ? P1_COLOR : P2_COLOR;
-  ctx.fillText(PIECE_GLYPH[p.piece], cx, cy - 1);
+  drawShadow(ctx, FIGHTER_SIZE, pose);
+  drawCharacter(ctx, f.piece, PALETTE.team[f.side], pose, FIGHTER_SIZE);
+  ctx.restore();
 
   const barW = 40;
   const barH = 6;
   const bx = cx - barW / 2;
-  const by = 4;
-  const f = Math.max(0, Math.min(1, p.hp / PLAYER_MAX_HP));
-  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  const by = cy - FIGHTER_SIZE - 20;
+  const frac = Math.max(0, Math.min(1, f.hp / PLAYER_MAX_HP));
+  ctx.fillStyle = PALETTE.ink;
+  ctx.globalAlpha = 0.65;
   ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-  ctx.fillStyle = f > 0.5 ? "#4cd964" : f > 0.25 ? "#f5c542" : "#e5484d";
-  ctx.fillRect(bx, by, barW * f, barH);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = frac > 0.5 ? PALETTE.earth.moss : frac > 0.25 ? PALETTE.earth.hayGold : PALETTE.blight.emberRed;
+  ctx.fillRect(bx, by, barW * frac, barH);
 }
 
 /** Projectile colour per weapon tier (index into WEAPONS). */
