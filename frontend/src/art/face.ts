@@ -9,7 +9,7 @@ export interface FaceLayout {
   mouthY: number;
 }
 
-/** (x, y) is the head center, `hr` the head radius, `lw` the ink outline width; all in px. */
+/** (x, y) is the head center, `hr` the head radius, `lw` the ink outline width; all in px. `phase` turns the dizzy spirals (radians). */
 export function drawFace(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -19,6 +19,7 @@ export function drawFace(
   blink: boolean,
   lw: number,
   layout: FaceLayout,
+  phase = 0,
 ): void {
   const ex = hr * 0.36;
   const ey = y + hr * layout.eyeY;
@@ -49,13 +50,48 @@ export function drawFace(
     }
   };
 
+  const smile = () => {
+    ctx.beginPath();
+    ctx.arc(x, my - hr * 0.12, hr * 0.28, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+  };
+
   switch (expression) {
     case "neutral":
       eyes();
-      ctx.beginPath();
-      ctx.arc(x, my - hr * 0.12, hr * 0.28, Math.PI * 0.2, Math.PI * 0.8);
-      ctx.stroke();
+      smile();
       break;
+
+    case "ko":
+    case "dizzy": {
+      // eyes on a skin patch; `x x` for ko, spirals turning with `phase` for dizzy
+      ctx.lineWidth = Math.max(lw * (expression === "ko" ? 1 : 0.65), 1);
+      for (const s of [-1, 1]) {
+        const cx = x + s * ex;
+        ctx.fillStyle = PALETTE.skin;
+        ctx.beginPath();
+        ctx.arc(cx, ey, er * 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        if (expression === "ko") {
+          ctx.moveTo(cx - er * 1.4, ey - er * 1.4);
+          ctx.lineTo(cx + er * 1.4, ey + er * 1.4);
+          ctx.moveTo(cx + er * 1.4, ey - er * 1.4);
+          ctx.lineTo(cx - er * 1.4, ey + er * 1.4);
+        } else {
+          for (let a = 0; a <= Math.PI * 4; a += 0.3) {
+            const r = (a / (Math.PI * 4)) * er * 2.1;
+            const px = cx + Math.cos(a * -s + phase) * r;
+            const py = ey + Math.sin(a * -s + phase) * r;
+            if (a) ctx.lineTo(px, py);
+            else ctx.moveTo(px, py);
+          }
+        }
+        ctx.stroke();
+      }
+      smile();
+      break;
+    }
 
     case "wince": {
       for (const s of [-1, 1]) {
