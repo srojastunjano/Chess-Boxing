@@ -5,6 +5,7 @@ import { ChessBoard } from "./components/ChessBoard";
 import { GunGame } from "./components/GunGame";
 import { HomeScreen } from "./components/HomeScreen";
 import { HudStrip, type HudPlayer } from "./components/HudStrip";
+import { PhaseBanner } from "./components/PhaseBanner";
 import { VictoryScreen, type MatchStats, type WinReason } from "./components/VictoryScreen";
 import { WaitingScreen } from "./components/WaitingScreen";
 import { useChessGame } from "./hooks/useChessGame";
@@ -136,6 +137,7 @@ export function App() {
                 />
               )
             )}
+            <PhaseBanner phase={phase} />
           </div>
         </div>
       )}
