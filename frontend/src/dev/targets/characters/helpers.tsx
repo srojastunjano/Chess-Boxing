@@ -16,7 +16,7 @@ export interface SpriteProps {
   pose?: Pose;
   /** Solid ink shape instead of color (the readability test). */
   silhouette?: boolean;
-  /** Drawn at the character origin (units are px) after the character, e.g. proposal overlays. */
+  /** Drawn at the character origin (units are px) after the character, e.g. guides. */
   extra?: (ctx: CanvasRenderingContext2D) => void;
 }
 
@@ -33,7 +33,7 @@ export function Sprite({ piece, team, size, pose = restPose(), silhouette, extra
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.translate(w / 2, h - size * GROUND);
     if (!silhouette) drawShadow(ctx, size, pose);
-    drawCharacter(ctx, piece, team, pose, size);
+    drawCharacter(ctx, piece, team, pose, size, { halo: !silhouette });
     extra?.(ctx);
     if (silhouette) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -61,7 +61,7 @@ export function measure(piece: Piece): { top: number; half: number } {
   canvas.height = h;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.translate(w / 2, h - size * GROUND);
-  drawCharacter(ctx, piece, PALETTE.team.p1, restPose(), size);
+  drawCharacter(ctx, piece, PALETTE.team.p1, restPose(), size, { halo: false });
   const { data } = ctx.getImageData(0, 0, w, h);
   let minY = h;
   let half = 0;
