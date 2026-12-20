@@ -1,7 +1,7 @@
 // Pure, DOM-free math for the arena mock: color helpers, seeded value noise and the antisymmetric vitality field.
 import { ARENA_HEIGHT as H, ARENA_WIDTH as W } from "@chess-boxing/types/arena";
 import { PALETTE as P } from "@chess-boxing/types/palette";
-import { hash } from "../../../art/shapes";
+import { hash } from "../shapes";
 
 export type RGB = [number, number, number];
 
