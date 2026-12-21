@@ -66,6 +66,9 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+/** A placed piece with no answer from the server by then goes back to its square. */
+const PLACE_TIMEOUT_MS = 2000;
+
 const seedOf = (square: string): number => (square.charCodeAt(0) - 97) * 8 + Number(square[1]);
 
 export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gameStatus, error }: ChessBoardProps) {
@@ -90,6 +93,12 @@ export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gam
   useEffect(() => {
     if (error) setPlacing(null);
   }, [error]);
+  // useWebSocket keeps only the latest message, so a rejection can be overwritten by a state frame; never hang on it.
+  useEffect(() => {
+    if (!placing) return;
+    const id = setTimeout(() => setPlacing(null), PLACE_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, [placing]);
 
   const board = useMemo(() => parseFen(fen), [fen]);
   const turn = turnOf(fen);
