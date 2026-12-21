@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CAPTURE_HIT_MS, GHOST_MS, HOP_MS, SHAKE_MS, VICTORY_MS, ghostFrame, spriteFrame, victoryPose, type SpriteState } from "./anim";
+import { CAPTURE_HIT_MS, CARRY_LIFT, DROP_HIT_MS, DROP_MS, GHOST_MS, HOP_MS, SHAKE_MS, VICTORY_MS, dropPose, ghostFrame, spriteFrame, victoryPose, type SpriteState } from "./anim";
 
-const base: SpriteState = { victor: false, checked: false, lifted: false, idle: false, motion: true, seed: 1 };
+const base: SpriteState = { victor: false, checked: false, carried: false, idle: false, motion: true, seed: 1 };
 const hopState: SpriteState = { ...base, hop: { dx: -2, dy: 3 } };
 
 test("a hopping piece starts on its origin square and lands on its own", () => {
@@ -56,8 +56,42 @@ test("reduced motion: no hop, no shake, no victory", () => {
   assert.equal(f.pose.expression, "sweat");
 });
 
-test("selected pieces lift 6% of their size; idle only breathes when asked to", () => {
-  assert.ok(Math.abs(spriteFrame({ ...base, lifted: true }, 0, null, 0).pose.lift - 0.06) < 1e-9);
+test("a carried piece floats at carry height, stretched, and sways only with motion on", () => {
+  const held = spriteFrame({ ...base, carried: true }, 0, null, 350);
+  assert.equal(held.pose.lift, CARRY_LIFT);
+  assert.ok(held.pose.squashY > 1);
+  assert.notEqual(held.pose.lean, 0);
+  assert.equal(held.busy, true);
+  const still = spriteFrame({ ...base, carried: true, motion: false }, 0, null, 350);
+  assert.equal(still.pose.lean, 0);
+  assert.equal(still.busy, false);
+});
+
+test("a placed piece drops from carry height, touches down at DROP_HIT_MS, squashes, then rests in place", () => {
+  const s = { ...base, drop: true };
+  assert.equal(spriteFrame(s, 0, null, 0).pose.lift, CARRY_LIFT);
+  assert.ok(spriteFrame(s, DROP_HIT_MS / 2, null, 0).pose.lift < CARRY_LIFT);
+  assert.equal(dropPose(DROP_HIT_MS / DROP_MS).lift, 0);
+  const land = spriteFrame(s, DROP_HIT_MS + 20, null, 0);
+  assert.ok(land.pose.squashY < 1);
+  assert.equal(land.ox, 0);
+  assert.equal(land.busy, true);
+  const done = spriteFrame(s, DROP_MS, null, 0);
+  assert.equal(done.pose.lift, 0);
+  assert.equal(done.busy, false);
+  // a capturing drop goes straight into the victory hop
+  assert.equal(spriteFrame({ ...s, victor: true }, DROP_MS + VICTORY_MS / 2, null, 0).pose.expression, "grin");
+  // reduced motion: no fall
+  assert.equal(spriteFrame({ ...s, motion: false }, 0, null, 0).pose.lift, 0);
+});
+
+test("ghost of a dropped-on piece is hit when the drop touches down", () => {
+  assert.equal(ghostFrame(DROP_HIT_MS - 1, DROP_HIT_MS).pose.squashY, 1);
+  assert.ok(ghostFrame(DROP_HIT_MS + 100, DROP_HIT_MS).pose.squashY < 1);
+  assert.equal(ghostFrame(DROP_HIT_MS + 500, DROP_HIT_MS).done, true);
+});
+
+test("idle only breathes when asked to", () => {
   assert.equal(spriteFrame(base, 0, null, 1234).pose.squashY, 1);
   const idle = spriteFrame({ ...base, idle: true }, 0, null, 800);
   assert.notEqual(idle.pose.squashY, 1);

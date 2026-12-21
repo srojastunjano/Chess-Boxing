@@ -13,7 +13,15 @@ export const GHOST_MS = CAPTURE_HIT_MS + FLATTEN_MS + PUFF_MS;
 export const SHAKE_MS = 270;
 const SHAKE_PERIOD_MS = 90;
 const SHAKE_PX = 2;
-const SELECT_LIFT = 0.06;
+/** A picked-up piece floats this high (character sizes), a touch above a move hop, stretched as if held from above. */
+export const CARRY_LIFT = 0.24;
+const CARRY_STRETCH = 1.05;
+const SWAY_MS = 1400;
+/** Placing a carried piece: it falls from carry height, then lands with the hop's landing squash. */
+export const DROP_MS = 340;
+const DROP_FALL = 0.4;
+/** The placed piece touches down (and a captured victim is hit). */
+export const DROP_HIT_MS = Math.round(DROP_FALL * DROP_MS);
 const PUFFS = 8;
 /** Share of the hop (progress) spent in the air; the piece travels only then. */
 const AIR_FROM = 0.22;
@@ -36,10 +44,13 @@ export function victoryPose(progress: number): Pose {
 export interface SpriteState {
   /** The piece just arrived from this offset, in squares (origin square minus destination square). */
   hop?: { dx: number; dy: number };
+  /** The piece was just placed here by its player: drops from carry height instead of hopping. */
+  drop?: boolean;
   /** The piece just captured: victory hop after landing. */
   victor: boolean;
   checked: boolean;
-  lifted: boolean;
+  /** Picked up and following the cursor. */
+  carried?: boolean;
   /** Breathing idle (side to move only). */
   idle: boolean;
   /** Shake and move the piece at all; false under reduced motion. */
@@ -62,26 +73,53 @@ export interface SpriteFrame {
  * `t` ms since the piece mounted, `checkT` ms since it became checked (null when it is not),
  * `clock` a free-running time for the idle breathing.
  */
+/** Held in the air: lifted and stretched, swaying gently while motion is on. */
+export function carryPose(clock: number, motion: boolean): Pose {
+  return {
+    ...restPose(),
+    squashX: 1 / CARRY_STRETCH,
+    squashY: CARRY_STRETCH,
+    lift: CARRY_LIFT,
+    lean: motion ? 0.08 * Math.sin((clock / SWAY_MS) * Math.PI * 2) : 0,
+  };
+}
+
+/** 0..1 over `DROP_MS`: falls (accelerating) from carry height, then the hop's landing squash to rest. */
+export function dropPose(progress: number): Pose {
+  const p = clamp01(progress);
+  if (p < DROP_FALL) {
+    const q = p / DROP_FALL;
+    return { ...restPose(), squashX: 1 / CARRY_STRETCH, squashY: CARRY_STRETCH, lift: CARRY_LIFT * (1 - q * q) };
+  }
+  return hopPose(AIR_TO + (1 - AIR_TO) * ((p - DROP_FALL) / (1 - DROP_FALL)));
+}
+
 export function spriteFrame(s: SpriteState, t: number, checkT: number | null, clock: number): SpriteFrame {
   let pose: Pose;
   let ox = 0;
   let oy = 0;
   let busy = false;
-  if (s.motion && s.hop && t < HOP_MS) {
+  const arrival = s.drop ? DROP_MS : HOP_MS;
+  if (s.carried) {
+    pose = carryPose(clock, s.motion);
+    busy = s.motion;
+  } else if (s.motion && s.drop && t < DROP_MS) {
+    pose = dropPose(t / DROP_MS);
+    busy = true;
+  } else if (s.motion && s.hop && t < HOP_MS) {
     const p = t / HOP_MS;
     pose = hopPose(p);
     const rest = 1 - smooth(clamp01((p - AIR_FROM) / (AIR_TO - AIR_FROM)));
     ox = s.hop.dx * rest;
     oy = s.hop.dy * rest;
     busy = true;
-  } else if (s.motion && s.victor && s.hop && t >= HOP_MS && t < HOP_MS + VICTORY_MS) {
-    pose = victoryPose((t - HOP_MS) / VICTORY_MS);
+  } else if (s.motion && s.victor && (s.hop || s.drop) && t >= arrival && t < arrival + VICTORY_MS) {
+    pose = victoryPose((t - arrival) / VICTORY_MS);
     busy = true;
   } else {
     pose = s.idle ? idlePose(clock, s.seed) : restPose();
   }
   if (s.checked) pose = withExpression(pose, "sweat");
-  if (s.lifted) pose = { ...pose, lift: pose.lift + SELECT_LIFT };
   let shake = 0;
   if (s.motion && s.checked && checkT !== null && checkT < SHAKE_MS) {
     shake = SHAKE_PX * Math.sin((checkT / SHAKE_PERIOD_MS) * Math.PI * 2);
@@ -106,11 +144,11 @@ export interface GhostFrame {
   done: boolean;
 }
 
-/** The captured piece: waits for the capturer to land, flattens, then fades in a ring of dust puffs. */
-export function ghostFrame(t: number): GhostFrame {
-  const f = clamp01((t - CAPTURE_HIT_MS) / FLATTEN_MS);
+/** The captured piece: waits for the capturer to land (`hitMs`), flattens, then fades in a ring of dust puffs. */
+export function ghostFrame(t: number, hitMs = CAPTURE_HIT_MS): GhostFrame {
+  const f = clamp01((t - hitMs) / FLATTEN_MS);
   const pose: Pose = { ...restPose(), squashY: 1 - 0.8 * smooth(f), squashX: 1 + 0.5 * smooth(f) };
-  const p = clamp01((t - CAPTURE_HIT_MS - FLATTEN_MS) / PUFF_MS);
+  const p = clamp01((t - hitMs - FLATTEN_MS) / PUFF_MS);
   const puffs: Puff[] =
     p > 0 && p < 1
       ? Array.from({ length: PUFFS }, (_, i) => {
@@ -119,5 +157,5 @@ export function ghostFrame(t: number): GhostFrame {
           return { x: Math.cos(a) * d, y: -0.06 + Math.sin(a) * d * 0.45, r: 0.05 + 0.05 * p, alpha: 0.6 * (1 - p) };
         })
       : [];
-  return { pose, alpha: 1 - p, puffs, done: t >= GHOST_MS };
+  return { pose, alpha: 1 - p, puffs, done: t >= hitMs + FLATTEN_MS + PUFF_MS };
 }

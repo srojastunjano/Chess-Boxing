@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkedKing, clickSquare, diffBoards, displayPos, displaySquares, isLightSquare, parseFen, turnOf, type Board } from "./chess";
+import { checkedKing, clickSquare, diffBoards, displayPos, displaySquares, isLightSquare, legalTargets, parseFen, turnOf, type Board } from "./chess";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const diff = (a: string, b: string) => diffBoards(parseFen(a), parseFen(b));
@@ -107,7 +107,7 @@ test("checkedKing: knights, pawns and blocked sliders", () => {
 
 const board: Board = parseFen(START);
 const click = (square: string, o: Partial<Parameters<typeof clickSquare>[0]> = {}) =>
-  clickSquare({ board, turn: "w", playerColor: "w", selected: null, square, gameOver: false, ...o });
+  clickSquare({ board, turn: "w", playerColor: "w", selected: null, targets: [], square, gameOver: false, ...o });
 
 test("clickSquare: select an own piece on your turn only", () => {
   assert.deepEqual(click("e2"), { selected: "e2" });
@@ -116,11 +116,34 @@ test("clickSquare: select an own piece on your turn only", () => {
   assert.deepEqual(click("e2", { turn: "b" }), { selected: null });
 });
 
-test("clickSquare: second click sends the move, same square deselects, another own piece switches", () => {
-  assert.deepEqual(click("e4", { selected: "e2" }), { selected: null, move: { from: "e2", to: "e4" } });
-  assert.deepEqual(click("e7", { selected: "e2" }), { selected: null, move: { from: "e2", to: "e7" } });
-  assert.deepEqual(click("e2", { selected: "e2" }), { selected: null });
-  assert.deepEqual(click("d2", { selected: "e2" }), { selected: "d2" });
+test("clickSquare: a legal target places the piece, same square puts it back, another own piece switches", () => {
+  const held = { selected: "e2", targets: ["e3", "e4"] };
+  assert.deepEqual(click("e4", held), { selected: null, move: { from: "e2", to: "e4" } });
+  assert.deepEqual(click("e2", held), { selected: null });
+  assert.deepEqual(click("d2", held), { selected: "d2" });
+});
+
+test("clickSquare: an illegal square puts the piece back without sending a move", () => {
+  const held = { selected: "e2", targets: ["e3", "e4"] };
+  assert.deepEqual(click("e5", held), { selected: null });
+  assert.deepEqual(click("e7", held), { selected: null });
+});
+
+test("legalTargets: pawn pushes, knight jumps, captures, castling, pins and promotion", () => {
+  assert.deepEqual(legalTargets(START, "e2").sort(), ["e3", "e4"]);
+  assert.deepEqual(legalTargets(START, "g1").sort(), ["f3", "h3"]);
+  assert.deepEqual(legalTargets(START, "e1"), []);
+  // not the side to move
+  assert.deepEqual(legalTargets(START, "e7"), []);
+  // pawn capture
+  assert.ok(legalTargets("rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "e4").includes("d5"));
+  // castling both ways
+  assert.ok(["c1", "g1"].every((s) => legalTargets("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1").includes(s)));
+  // a pinned knight cannot move
+  assert.deepEqual(legalTargets("4r2k/8/8/8/8/8/4N3/4K3 w - - 0 1", "e2"), []);
+  // four promotions to one square count once
+  assert.deepEqual(legalTargets("7k/P7/8/8/8/8/8/K7 w - - 0 1", "a7"), ["a8"]);
+  assert.deepEqual(legalTargets("not a fen", "e2"), []);
 });
 
 test("clickSquare: nothing happens once the game is over", () => {

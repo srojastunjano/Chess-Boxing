@@ -50,7 +50,7 @@ export interface PieceSpriteProps extends Omit<SpriteState, "seed"> {
 }
 
 /** A piece standing on its square: fills the square (so it is a click target) and draws the character over it. */
-export function PieceSprite({ code, sq, seed, hop, victor, checked, lifted, idle, motion }: PieceSpriteProps) {
+export function PieceSprite({ code, sq, seed, hop, drop, victor, checked, carried, idle, motion }: PieceSpriteProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const born = useRef<number | null>(null);
@@ -66,7 +66,7 @@ export function PieceSprite({ code, sq, seed, hop, victor, checked, lifted, idle
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
     born.current ??= performance.now();
-    const state: SpriteState = { hop, victor, checked, lifted, idle, motion, seed };
+    const state: SpriteState = { hop, drop, victor, checked, carried, idle, motion, seed };
     const draw = (now: number): boolean => {
       const frame = spriteFrame(state, now - (born.current ?? now), checkedAt.current === null ? null : now - checkedAt.current, now);
       const c = prepare(canvas, w, h, size);
@@ -81,17 +81,17 @@ export function PieceSprite({ code, sq, seed, hop, victor, checked, lifted, idle
     };
     tick(performance.now());
     return () => cancelAnimationFrame(raf);
-  }, [code, sq, size, w, h, seed, hop, victor, checked, lifted, idle, motion]);
+  }, [code, sq, size, w, h, seed, hop, drop, victor, checked, carried, idle, motion]);
 
   return (
-    <div ref={wrapRef} className="cb-piece" data-piece={code} role="img" aria-label={pieceName(code)}>
+    <div ref={wrapRef} className={`cb-piece${carried ? " cb-piece--carried" : ""}`} data-piece={code} role="img" aria-label={pieceName(code)}>
       <canvas ref={canvasRef} style={{ left, top, width: w, height: h }} />
     </div>
   );
 }
 
-/** A captured piece: waits for the capturer, flattens, and poofs into dust; renders nothing once done. */
-export function GhostSprite({ code, sq }: { code: PieceCode; sq: number }) {
+/** A captured piece: waits for the capturer to land (`hitMs`), flattens, and poofs into dust; renders nothing once done. */
+export function GhostSprite({ code, sq, hitMs }: { code: PieceCode; sq: number; hitMs?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { size, w, h, left, top } = layout(sq);
 
@@ -103,7 +103,7 @@ export function GhostSprite({ code, sq }: { code: PieceCode; sq: number }) {
     const tick = (now: number) => {
       const ctx = prepare(canvas, w, h, size);
       if (!ctx) return;
-      const f = ghostFrame(now - start);
+      const f = ghostFrame(now - start, hitMs);
       if (f.done) return;
       ctx.save();
       ctx.globalAlpha = f.alpha;
@@ -123,7 +123,7 @@ export function GhostSprite({ code, sq }: { code: PieceCode; sq: number }) {
     };
     tick(start);
     return () => cancelAnimationFrame(raf);
-  }, [code, sq, size, w, h]);
+  }, [code, sq, size, w, h, hitMs]);
 
   return (
     <div className="cb-ghost" data-ghost={code} aria-hidden="true">

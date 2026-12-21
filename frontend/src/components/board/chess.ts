@@ -1,5 +1,6 @@
 // Pure chess-board logic for the custom board: FEN parsing, view orientation, move-diff detection, check and click rules.
-// Legality stays on the server; nothing here validates moves.
+// Legality stays on the server; legal targets here only drive the highlights and which clicks send a move.
+import { Chess, type Square } from "chess.js";
 
 export type Color = "w" | "b";
 export type PieceLetter = "P" | "N" | "B" | "R" | "Q" | "K";
@@ -128,11 +129,23 @@ export function checkedKing(board: Board, color: Color): string | null {
   return king && attacked(board, king, other(color)) ? king : null;
 }
 
+/** Squares the piece on `square` can legally move to (side to move only); empty for anything unreadable. */
+export function legalTargets(fen: string, square: string): string[] {
+  try {
+    const moves = new Chess(fen).moves({ square: square as Square, verbose: true });
+    return [...new Set(moves.map((m) => m.to))];
+  } catch {
+    return [];
+  }
+}
+
 export interface ClickInput {
   board: Board;
   turn: Color;
   playerColor: Color;
   selected: string | null;
+  /** Legal targets of the selected piece. */
+  targets: string[];
   square: string;
   gameOver: boolean;
 }
@@ -142,12 +155,15 @@ export interface ClickResult {
   move?: { from: string; to: string };
 }
 
-/** Click-to-move: select an own piece on your turn, click another own piece to switch, click anything else to send the move. */
-export function clickSquare({ board, turn, playerColor, selected, square, gameOver }: ClickInput): ClickResult {
+/**
+ * Click-to-move: pick up an own piece on your turn, click a legal target to place it (sends the move),
+ * click another own piece to switch, click anything else to put it back.
+ */
+export function clickSquare({ board, turn, playerColor, selected, targets, square, gameOver }: ClickInput): ClickResult {
   if (gameOver) return { selected };
   const mine = turn === playerColor && board[square]?.[0] === playerColor;
   if (selected === null) return { selected: mine ? square : null };
+  if (targets.includes(square)) return { selected: null, move: { from: selected, to: square } };
   if (square === selected) return { selected: null };
-  if (mine) return { selected: square };
-  return { selected: null, move: { from: selected, to: square } };
+  return { selected: mine ? square : null };
 }
