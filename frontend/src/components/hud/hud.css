@@ -1,0 +1,527 @@
+/* Production HUD (docs/art/ui.md sections 2-4). Sizes are px at u = 1; `zoom: var(--u)` scales a whole region (u is 1 at 1366 wide, 1.25 at 1920). */
+
+/* ---- HUD strip: nameplate | banner | nameplate ---- */
+
+.hud {
+  zoom: var(--u);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 14px;
+  align-items: start;
+  height: 96px;
+  padding: 6px 12px;
+}
+
+.panel.nameplate {
+  --team: var(--team-p1-base);
+  --team-shade: var(--team-p1-shade);
+  --team-highlight: var(--team-p1-highlight);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 84px;
+  padding: 4px 10px;
+}
+
+.nameplate--p2 {
+  --team: var(--team-p2-base);
+  --team-shade: var(--team-p2-shade);
+  --team-highlight: var(--team-p2-highlight);
+}
+
+/* Mirrored: you on the left with the team stripe on the outer (left) edge, the opponent on the right. */
+.nameplate--me {
+  border-left: 10px solid var(--team);
+}
+
+.nameplate--opp {
+  flex-direction: row-reverse;
+  text-align: right;
+  border-right: 10px solid var(--team);
+}
+
+.portrait {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  width: 60px;
+  height: 60px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--team-highlight), var(--team) 60%, var(--team-shade));
+}
+
+/* The character stands on the bottom of the medallion; the canvas has transparent room for squash. */
+.portrait canvas {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 1px);
+}
+
+.portrait--p1 {
+  --team: var(--team-p1-base);
+  --team-shade: var(--team-p1-shade);
+  --team-highlight: var(--team-p1-highlight);
+}
+
+.portrait--p2 {
+  --team: var(--team-p2-base);
+  --team-shade: var(--team-p2-shade);
+  --team-highlight: var(--team-p2-highlight);
+}
+
+.nameplate-info {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.nameplate-label {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--team-shade);
+}
+
+.nameplate-weapon {
+  font-family: var(--font-display);
+  font-size: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nameplate-piece {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.kills {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--earth-hay-gold);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.kills small {
+  display: block;
+  margin-top: -4px;
+  font: 800 12px var(--font-body);
+}
+
+/* Clock chip. Paused: dimmed text, no chip. Running: team chip, larger. Low: ink chip with tenths. Flagged: ink chip, still. */
+.clock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 86px;
+  padding: 2px 8px;
+  border: 3px solid transparent;
+  border-radius: 8px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock--paused {
+  opacity: 0.75;
+}
+
+.clock--running {
+  font-size: 24px;
+  color: var(--parchment);
+  border-color: var(--ink);
+  background: var(--team);
+}
+
+.clock--low,
+.clock--flagged {
+  font-size: 24px;
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.clock--low {
+  color: var(--blight-molten-orange);
+  animation: hud-pulse 1s ease-in-out infinite;
+}
+
+.clock--flagged {
+  color: var(--parchment);
+}
+
+@keyframes hud-pulse {
+  50% {
+    box-shadow: 0 0 0 4px var(--blight-molten-orange);
+  }
+}
+
+/* ---- Phase banner, round timer, tier ladder ---- */
+
+.panel.phase-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 500px;
+  height: 84px;
+  padding: 3px 10px;
+}
+
+.phase-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+/* Plaque keeps the gold digits on a dark ground (4.91:1); the last 10 s use the low-time chip look. */
+.phase-timer {
+  padding: 1px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 7px;
+  background: var(--wood-shade);
+  color: var(--earth-hay-gold);
+  font: 800 20px var(--font-body);
+  letter-spacing: 0;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.phase-timer--low {
+  background: var(--ink);
+  color: var(--blight-molten-orange);
+}
+
+.ladder {
+  display: flex;
+  gap: 6px;
+}
+
+.ladder-group {
+  display: flex;
+  gap: 2px;
+}
+
+.ladder-slot {
+  width: 22px;
+  text-align: center;
+}
+
+.ladder-glyph {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 5px 3px 6px 4px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--parchment);
+}
+
+.ladder-slot--king .ladder-glyph {
+  color: var(--blight-ember-red);
+  background: var(--earth-hay-gold);
+}
+
+/* Your next tier. */
+.ladder-slot--next .ladder-glyph {
+  box-shadow: 0 0 0 2px var(--team-p1-highlight);
+}
+
+.ladder-ticks {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  height: 13px;
+}
+
+.ladder-tick {
+  display: block;
+  width: 9px;
+  height: 6px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.ladder-tick--reached.ladder-tick--p1 {
+  background: var(--team-p1-highlight);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+.ladder-tick--reached.ladder-tick--p2 {
+  background: var(--team-p2-highlight);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+/* Current tier: circle for you, diamond for the opponent, so shape (not hue) says who is who. */
+.ladder-tick--current {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: none;
+  animation: hud-bob 1.8s ease-in-out infinite;
+}
+
+.ladder-tick--current.ladder-tick--p1 {
+  background: var(--team-p1-base);
+}
+
+.ladder-tick--current.ladder-tick--p2 {
+  background: var(--team-p2-base);
+}
+
+.ladder-tick--current.ladder-tick--circle {
+  border-radius: 50%;
+}
+
+.ladder-tick--current.ladder-tick--diamond {
+  transform: rotate(45deg) scale(0.85);
+}
+
+@keyframes hud-bob {
+  50% {
+    translate: 0 -2px;
+  }
+}
+
+/* ---- Gun overlay: bottom-right of the arena (neutral corner: your own base is bottom-left), never over its centre ---- */
+
+.gun-game {
+  position: relative;
+}
+
+.panel.gun-hud {
+  zoom: var(--u);
+  position: absolute;
+  right: 56px;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 320px;
+  padding: 6px 10px;
+  pointer-events: none; /* clicks go through to the arena (shooting) */
+  transition: opacity 150ms ease-out;
+}
+
+.panel.gun-hud--inline {
+  position: static;
+}
+
+.panel.gun-hud--faded {
+  opacity: 0.55;
+}
+
+.gun-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 3px solid var(--ink);
+  border-radius: 8px 5px 9px 6px;
+  background: var(--wood);
+}
+
+.gun-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.gun-name {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gun-hp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.gun-hp-num {
+  min-width: 2.4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.gun-hp-bar {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--ink);
+}
+
+.gun-hp-ghost,
+.gun-hp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+/* Damage lag: the ghost holds the old HP for 400 ms, then drains in 300 ms. */
+.gun-hp-ghost {
+  background: var(--parchment);
+  transition: width 300ms ease-out 400ms;
+}
+
+.gun-hp-fill {
+  background: var(--earth-moss);
+}
+
+.gun-hp--mid .gun-hp-fill {
+  background: var(--earth-hay-gold);
+}
+
+.gun-hp--low .gun-hp-fill {
+  background: repeating-linear-gradient(135deg, var(--blight-ember-red) 0 6px, var(--blight-molten-orange) 6px 9px);
+}
+
+.gun-hp--low .gun-hp-bar {
+  animation: hud-shake 0.5s ease-in-out infinite;
+}
+
+@keyframes hud-shake {
+  25% {
+    translate: -1px 0;
+  }
+  75% {
+    translate: 1px 0;
+  }
+}
+
+.gun-ammo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gun-ammo b {
+  margin-right: 2px;
+  font: 22px var(--font-display);
+}
+
+.gun-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.gun-pip {
+  width: 9px;
+  height: 18px;
+  border: 2px solid var(--ink);
+  border-radius: 3px 3px 5px 5px;
+  background: var(--earth-hay-gold);
+}
+
+.gun-pip--empty {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+/* Low ammo: ember red count plus a "!" badge (never colour alone). */
+.gun-ammo--low b {
+  color: var(--blight-ember-red);
+}
+
+.gun-ammo--low .gun-pip:not(.gun-pip--empty) {
+  background: var(--blight-ember-red);
+}
+
+.gun-low {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--blight-ember-red);
+  color: var(--parchment);
+  font: 14px/1 var(--font-display);
+}
+
+.gun-reload {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--parchment);
+}
+
+/* Linear over the weapon's reload time (duration set inline); remounts, so it restarts, on every reload. */
+.gun-reload i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--blight-molten-orange);
+  animation: hud-reload linear forwards;
+}
+
+@keyframes hud-reload {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* Reduced motion: pulse becomes a static ring; bob, shake and the HP transitions stop. The reload bar is information and stays. */
+@media (prefers-reduced-motion: reduce) {
+  .clock--low {
+    animation: none;
+    box-shadow: 0 0 0 4px var(--blight-molten-orange);
+  }
+
+  .ladder-tick--current,
+  .gun-hp--low .gun-hp-bar {
+    animation: none;
+  }
+
+  .gun-hp-ghost,
+  .panel.gun-hud {
+    transition: none;
+  }
+
+  .gun-hp-fill {
+    transition: none !important;
+  }
+}

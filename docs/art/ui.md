@@ -17,8 +17,8 @@ Sources: `frontend/src/dev/targets/pages/Hud.tsx`, `pages/Screens.tsx`, `ui/Mock
 | Principle | Means | Test |
 |---|---|---|
 | **Painted signs, not chrome** | Every surface is a wood or parchment sign: thick `ink` outline (4 px), irregular corners, hard offset shadow, no glass, no gradients except wood grain and soft shadows ([DESIGN 8](../../DESIGN.md#style-and-pipeline)) | Could a carpenter have made it? |
-| **Glance in under half a second** | In combat the eye gets three things: own HP/ammo (bottom-left), tier ladder (top center), opponent position. Numbers are big Luckiest Guy; everything else is quiet | Cover the arena: can you read HP, ammo and tier from the corner of the eye? |
-| **Never cover the arena center** | HUD lives in the top strip and one bottom-left overlay. The central 50% x 50% of the stage is reserved for the game; popups there are only allowed during the phase transition and on full screens | Overlay footprint never intersects the central box ([section 2](#2-layout-grid-and-safe-areas)) |
+| **Glance in under half a second** | In combat the eye gets three things: own HP/ammo (bottom-right), tier ladder (top center), opponent position. Numbers are big Luckiest Guy; everything else is quiet | Cover the arena: can you read HP, ammo and tier from the corner of the eye? |
+| **Never cover the arena center** | HUD lives in the top strip and one bottom-right overlay. The central 50% x 50% of the stage is reserved for the game; popups there are only allowed during the phase transition and on full screens | Overlay footprint never intersects the central box ([section 2](#2-layout-grid-and-safe-areas)) |
 | **Transparency by default** | Both players' kills, weapon and chess clock are always on screen, in both phases ([DESIGN 1](../../DESIGN.md#1-match-structure)) | Opponent clock readable during gun; opponent weapon readable during chess |
 | **One accent per region** | Hay gold = reward/attention (kills, timer, primary button); molten orange = urgency (low time, reload); ember = danger/check. Never two in one component | README [section 6](README.md#6-color) saturation budget |
 | **No state by color alone** | Every state has a second cue: shape, pattern, icon, text or motion ([README 12](README.md#12-accessibility-checklist)) | Grayscale + deuteranopia pass |
@@ -43,7 +43,7 @@ UI unit `u` scales the whole HUD. **Proposal:** `u = clamp(1, 1 + 0.25 * (viewpo
 |---|---|
 | Strip grid | `1fr auto 1fr`: nameplate, banner (500 wide), nameplate. Padding 6 x 12, gap 14, panels 84 tall |
 | Nameplate order | You on the left, Opponent on the right, always (mirrored layout, team stripe on the outer edge) |
-| Gun overlay | 320 wide, bottom-left of the stage; left offset 56 (clears the 40 px base square at 0.84 scale plus 22), bottom 14 |
+| Gun overlay | 320 wide, bottom-right of the stage (neutral corner: each client draws its own base bottom-left, so the overlay never hides your spawn); right offset 56, bottom 14 |
 | Arena no-cover box | Central 50% x 50% of the stage: no panel, tooltip or damage log may intersect it |
 | Chess side rails | **Proposal:** left of the board "captured pieces" tray, right "moves" list, parchment panels, 220 wide, aligned to board top; hidden below 1500 px wide |
 | Z-order | 0 backdrop, 1 board or arena, 2 gun overlay, 3 HUD strip, 4 transition wipe and banner, 5 full-screen overlays (victory, connection), 6 focus rings and tooltips |
@@ -154,7 +154,9 @@ Reduced motion: pulse becomes a static 4 px ring. Under 3 flashes per second alw
 | Tier up | Marker hops to the next slot (350 ms air, hop timing of [README 9](README.md#9-animation-principles)); glyph tile pops 1.1x for 200 ms |
 | Tooltip | Weapon name on hover and in `title`; ladder has an `aria-label` with both tiers |
 
-### 4.4 Gun overlay (parchment Panel, 320 x about 92, bottom-left)
+### 4.4 Gun overlay (parchment Panel, 320 x about 92, bottom-right)
+
+The screenshots in this section and in section 2 predate the move from bottom-left to bottom-right.
 
 ![HUD, gun phase, 1366x768](img/ui-hud-gun.png)
 

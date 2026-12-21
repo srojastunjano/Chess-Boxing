@@ -1,110 +1,38 @@
-import { WEAPONS, type Piece, type Weapon } from "@chess-boxing/types/weapons";
+import { useEffect, useState, type CSSProperties } from "react";
+import { WEAPONS, type Piece } from "@chess-boxing/types/weapons";
 import type { TeamId } from "@chess-boxing/types/palette";
 import { Panel } from "../../../components/ui/Panel";
-import { PIECE_GLYPH } from "../../../components/TierLadder";
+import { GunHud } from "../../../components/GunHud";
+import { HudStrip, type HudPlayer } from "../../../components/HudStrip";
+import type { PlayerGunState } from "../../../game/arena";
 import { CharacterCanvas } from "../../../art/CharacterCanvas";
 import "./ui.css";
 
 export type Phase = "chess" | "gun";
-export interface MockPlayer { name: string; team: TeamId; kills: number; clockMs: number }
-export const ME: MockPlayer = { name: "You", team: "p1", kills: 2, clockMs: 754_000 };
-export const OPP: MockPlayer = { name: "Opponent", team: "p2", kills: 5, clockMs: 588_000 };
+/** Sample players: tier 2 with 2 kills (you, forest) against tier 5 with 5 kills (opponent). */
+export const ME: HudPlayer = { team: "p1", tier: 2, kills: 2, chessTimeMs: 754_000, isToMove: true, label: "You" };
+export const OPP: HudPlayer = { team: "p2", tier: 5, kills: 5, chessTimeMs: 588_000, isToMove: false, label: "Opponent" };
 
-const mmss = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
-const lowTime = (ms: number): string => `0:${(ms / 1000).toFixed(1).padStart(4, "0")}`;
 const px = (n: number): string => `${n}px`;
 
-export function Nameplate({ p, side, state }: { p: MockPlayer; side: "me" | "opp"; state: "on" | "paused" | "low" }) {
-  const w = WEAPONS[p.kills];
-  const cls = { on: "tui-clock tui-clock--on", paused: "tui-clock tui-clock--paused", low: "tui-clock tui-clock--low" }[state];
-  return (
-    <Panel variant="parchment" className={`tui-np tui-np--${side} tui-np--${p.team}`}>
-      <div className="tui-portrait"><CharacterCanvas piece={w.piece} team={p.team} size={50} /></div>
-      <div className="tui-who"><b>{p.name}</b><span>{w.name}</span><i>{w.piece}</i></div>
-      <div className="tui-kills" aria-label={`${p.kills} kills`}><div>{p.kills}<small>kills</small></div></div>
-      <div className={cls} role="timer">{state === "low" ? lowTime(p.clockMs) : mmss(p.clockMs)}</div>
-    </Panel>
-  );
-}
-
-const GROUPS: Piece[][] = [];
-WEAPONS.forEach((w, i) => { if (WEAPONS[i - 1]?.piece === w.piece) GROUPS[GROUPS.length - 1].push(w.piece); else GROUPS.push([w.piece]); });
-
-/** 16 slots: tick per player for reached tiers, circle (you) / diamond (opponent) on the current one, dashed glyph on the next. */
-export function Ladder({ a, b }: { a: MockPlayer; b: MockPlayer }) {
-  let tier = 0;
-  return (
-    <div className="tui-ladder" aria-label={`Tier ${a.kills + 1} of 16 versus ${b.kills + 1}`}>
-      {GROUPS.map((g, gi) => (
-        <div className="tui-grp" key={gi}>
-          {g.map((piece) => {
-            const t = tier++;
-            const cell = (pl: MockPlayer) =>
-              pl.kills === t ? <i className={`tui-mark tui-mark--${pl.team}`} /> : <i className={`tui-tick${pl.kills > t ? ` tui-tick--${pl.team}` : ""}`} />;
-            return (
-              <div key={t} className={`tui-slot${piece === "king" ? " tui-slot--king" : ""}${a.kills + 1 === t ? " tui-slot--next" : ""}`} title={WEAPONS[t].name}>
-                <div className="tui-glyph">{PIECE_GLYPH[piece]}</div>
-                <div className="tui-ticks">{cell(a)}{cell(b)}</div>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function HudStrip({ phase, lowOpp }: { phase: Phase; lowOpp?: boolean }) {
-  const meOn = phase === "chess";
-  return (
-    <header className="tui-hud">
-      <Nameplate p={ME} side="me" state={meOn ? "on" : "paused"} />
-      <Panel variant="wood" className="tui-banner">
-        <div className="tui-title"><span>{phase === "chess" ? "CHESS" : "GUN"}</span><span className="tui-timer">{phase === "chess" ? "2:41" : "1:12"}</span></div>
-        <Ladder a={ME} b={OPP} />
-      </Panel>
-      <Nameplate p={lowOpp ? { ...OPP, clockMs: 7_400 } : OPP} side="opp" state={lowOpp ? "low" : "paused"} />
-    </header>
-  );
-}
-
 export type GunState = "normal" | "low" | "reload";
-const SAMPLES: Record<GunState, { w: Weapon; hp: number; ghost: number; ammo: number; reload?: number }> = {
-  normal: { w: WEAPONS[2], hp: 82, ghost: 82, ammo: 7 },
-  low: { w: WEAPONS[4], hp: 18, ghost: 34, ammo: 8 },
-  reload: { w: WEAPONS[5], hp: 64, ghost: 64, ammo: 0, reload: 0.6 },
+const SAMPLES: Record<GunState, PlayerGunState> = {
+  normal: { position: { x: 0, y: 0 }, weaponTier: 2, killCount: 2, alive: true, hp: 82, ammo: 7, reloading: false },
+  low: { position: { x: 0, y: 0 }, weaponTier: 4, killCount: 4, alive: true, hp: 18, ammo: 8, reloading: false },
+  reload: { position: { x: 0, y: 0 }, weaponTier: 5, killCount: 5, alive: true, hp: 64, ammo: 0, reloading: true },
 };
+/** HP before the hit that the low-HP sample just took, so its ghost bar is visible when it first appears. */
+const LOW_BEFORE_HIT = 34;
 
+/** Production GunHud fed sample state; the low sample starts at 34 HP and drops to 18 so the ghost bar plays. */
 export function GunOverlay({ state, stage }: { state: GunState; stage?: boolean }) {
-  const { w, hp, ghost, ammo, reload } = SAMPLES[state];
-  const band = hp <= 25 ? "low" : hp <= 50 ? "mid" : "ok";
-  return (
-    <Panel variant="parchment" className={`tui-gun${stage ? " tui-gun--stage" : ""}`}>
-      <div className="tui-icon" title={w.name}>
-        <svg viewBox="0 0 48 28"><path d="M2 4h34l4 4h6v8h-8l-3 10h-9l2-10H18l-3 6H6l3-6H2z" /></svg>
-      </div>
-      <div className="tui-gun-body">
-        <div className="tui-gun-name">{w.name}</div>
-        <div className={`tui-hp tui-hp--${band}`}>
-          <span aria-label="HP">♥</span>
-          <div className="tui-hp-bar">
-            <div className="tui-hp-ghost" style={{ width: `${ghost}%` }} />
-            <div className="tui-hp-fill" style={{ width: `${hp}%` }} />
-          </div>
-          <span>{hp}{band === "low" ? "!" : ""}</span>
-        </div>
-        <div className="tui-ammo">
-          {reload !== undefined ? (
-            <><div className="tui-reload"><i style={{ width: `${reload * 100}%` }} /></div>RELOAD</>
-          ) : w.magazine <= 12 ? (
-            Array.from({ length: w.magazine }, (_, i) => <span key={i} className={`tui-pip${i < ammo ? "" : " tui-pip--empty"}`} />)
-          ) : (
-            <><b>{ammo}</b>/ {w.magazine}</>
-          )}
-        </div>
-      </div>
-    </Panel>
-  );
+  const [hit, setHit] = useState(state !== "low");
+  useEffect(() => {
+    const t = window.setTimeout(() => setHit(true), 50);
+    return () => window.clearTimeout(t);
+  }, []);
+  const me = state === "low" && !hit ? { ...SAMPLES.low, hp: LOW_BEFORE_HIT } : SAMPLES[state];
+  return <GunHud me={me} team={ME.team} inline={!stage} />;
 }
 
 // Midgame position: you (forest, white) are in check from the bishop on c5; your king is selected.
@@ -179,13 +107,16 @@ export function Arena({ size }: { size: "sm" | "lg" }) {
   );
 }
 
-/** The in-match screen: HUD strip over the board (chess) or arena (gun). Laid out at 1366x768 (sm) or 1536x864 and zoomed 1.25 (lg = 1920x1080). */
+/** The in-match screen, built from the production HudStrip and GunHud: HUD strip over the board (chess) or arena (gun). Laid out at 1366x768 (sm) or 1536x864 and zoomed 1.25 (lg = 1920x1080). */
 export function HudFrame({ size, phase, gun = "normal", lowOpp }: { size: "sm" | "lg"; phase: Phase; gun?: GunState; lowOpp?: boolean }) {
+  const me: HudPlayer = { ...ME, isToMove: !lowOpp };
+  const opp: HudPlayer = lowOpp ? { ...OPP, chessTimeMs: 7_400, isToMove: true } : OPP;
   return (
-    <div className={`tui-frame tui-frame--${size}`}>
-      <HudStrip phase={phase} lowOpp={lowOpp} />
+    // --u is 1 here: the lg frame is laid out at 1536x864 and zoomed 1.25, so the HUD must not scale a second time.
+    <div className={`tui-frame tui-frame--${size}`} style={{ "--u": 1 } as CSSProperties}>
+      <HudStrip me={me} opponent={opp} phase={phase} timeRemaining={phase === "chess" ? 161_000 : 72_000} />
       <div className="tui-stage">
-        {phase === "chess" ? <><div className="tui-backdrop" /><Board /></> : <><Arena size={size} /><GunOverlay state={gun} stage /></>}
+        {phase === "chess" ? <><div className="tui-backdrop" /><Board /></> : <><Arena size={size} /><GunOverlay key={gun} state={gun} stage /></>}
       </div>
     </div>
   );
