@@ -1,5 +1,5 @@
 // Drawing helpers for the character kit: seeded wobble, hand-painted flat fills with one shade band, rubber-hose limbs.
-import { PALETTE, type TeamPalette } from "@chess-boxing/types/palette";
+import { PALETTE } from "@chess-boxing/types/palette";
 
 export type Pt = [number, number];
 
@@ -15,6 +15,13 @@ export interface Fill {
   highlight?: string;
 }
 
+/** The colors a character is drawn with; a `TeamPalette` fits, and so does the ember palette with its lifted body fill. */
+export interface TeamColors {
+  base: string;
+  shade: string;
+  highlight: string;
+}
+
 /** Everything a part needs to draw itself; coordinates passed to helpers are in units of `size`. */
 export interface Env {
   ctx: CanvasRenderingContext2D;
@@ -22,12 +29,20 @@ export interface Env {
   u: number;
   /** Ink outline width in px. */
   lw: number;
-  team: TeamPalette;
+  team: TeamColors;
   /** Per-piece seed so wobble differs between pieces but never between frames. */
   seed: number;
+  /** Ember (P2) draws angular horn/flame shapes, forest (P1) rounded leaf shapes. */
+  ember: boolean;
+  /** Fill of the team shape motifs (leaf, horn, flame). */
+  motif: Fill;
+  /** -1 when the part is drawn mirrored (the context is already flipped); keeps the light on the upper left. */
+  flip?: 1 | -1;
+  /** Set for the halo pass: parts only stroke their silhouette, this many px wider than the ink outline on each side. */
+  halo?: number;
 }
 
-export const teamFill = (t: TeamPalette): Fill => ({ base: t.base, shade: t.shade, highlight: t.highlight });
+export const teamFill = (t: TeamColors): Fill => ({ base: t.base, shade: t.shade, highlight: t.highlight });
 export const skinFill: Fill = { base: PALETTE.skin, shade: PALETTE.skinShade };
 
 /** Deterministic hash to [-1, 1]. */
@@ -88,6 +103,17 @@ function trace(e: Env, shape: Shape, id: number): void {
 /** Flat fill, one shade band away from a top-left light, a small highlight, thick ink outline. */
 export function paint(e: Env, shape: Shape, fill: Fill, id: number): void {
   const { ctx, u, lw } = e;
+  if (e.halo !== undefined) {
+    ctx.save();
+    trace(e, shape, id);
+    ctx.strokeStyle = PALETTE.parchment;
+    ctx.lineWidth = lw + e.halo * 2;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const f = e.flip ?? 1;
   const b = bounds(shape.pts);
   const bx = b.x * u;
   const by = b.y * u;
@@ -98,7 +124,7 @@ export function paint(e: Env, shape: Shape, fill: Fill, id: number): void {
   ctx.clip();
   ctx.fillStyle = fill.shade;
   ctx.fillRect(bx - lw, by - lw, bw + lw * 2, bh + lw * 2);
-  ctx.translate(-bw * 0.14, -bh * 0.1);
+  ctx.translate(-bw * 0.14 * f, -bh * 0.1);
   trace(e, shape, id);
   ctx.fillStyle = fill.base;
   ctx.fill();
@@ -109,7 +135,7 @@ export function paint(e: Env, shape: Shape, fill: Fill, id: number): void {
     ctx.clip();
     ctx.fillStyle = fill.highlight;
     ctx.beginPath();
-    ctx.ellipse(bx + bw * 0.3, by + bh * 0.22, bw * 0.11, bh * 0.06, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(f > 0 ? bx + bw * 0.3 : bx + bw * 0.7, by + bh * 0.22, bw * 0.11, bh * 0.06, -0.5 * f, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -117,6 +143,32 @@ export function paint(e: Env, shape: Shape, fill: Fill, id: number): void {
   trace(e, shape, id);
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = lw;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The lit (upper-left) edge of a body, `width` px thick, just inside the outline; the team rim cue. */
+export function litEdge(e: Env, body: Shape, id: number, color: string, width: number): void {
+  if (e.halo !== undefined) return;
+  const { ctx, u } = e;
+  const edge = body.pts
+    .filter(([x, y]) => x <= 0 && y < -0.2)
+    .sort((a, b) => b[1] - a[1])
+    .map(([x, y]) => [(x + 0.02) * u, (y + 0.02) * u] as Pt);
+  ctx.save();
+  trace(e, body, id);
+  ctx.clip();
+  ctx.beginPath();
+  ctx.moveTo(edge[0][0], edge[0][1]);
+  for (let i = 1; i < edge.length - 1; i++) {
+    const next = mid(edge[i], edge[i + 1]);
+    ctx.quadraticCurveTo(edge[i][0], edge[i][1], next[0], next[1]);
+  }
+  ctx.lineTo(edge[edge.length - 1][0], edge[edge.length - 1][1]);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.stroke();
   ctx.restore();
@@ -134,10 +186,14 @@ export function stroke(e: Env, pts: Pt[], color: string, width: number): void {
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = width * u + lw * 1.6;
+  ctx.strokeStyle = e.halo !== undefined ? PALETTE.parchment : PALETTE.ink;
+  ctx.lineWidth = width * u + lw * 1.6 + (e.halo ?? 0) * 2;
   trail();
   ctx.stroke();
+  if (e.halo !== undefined) {
+    ctx.restore();
+    return;
+  }
   ctx.strokeStyle = color;
   ctx.lineWidth = width * u;
   trail();

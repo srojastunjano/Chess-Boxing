@@ -1,0 +1,127 @@
+/* Phase transition banner and stage wipe (docs/art/ui.md section 6). Palette vars only; visual only, never blocks input. */
+
+/* The layer is absolutely positioned over the stage, so the stage becomes its containing block. */
+.stage:has(> .phase-banner-layer) {
+  position: relative;
+}
+
+.phase-banner-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ---- Wipe: a painted diagonal band that sweeps across the stage; it never parks over the live stage ---- */
+
+.pb-wipe {
+  position: absolute;
+  top: -50%;
+  left: 0;
+  width: 50%;
+  height: 200%;
+  background: var(--ink);
+  clip-path: polygon(20% 0, 100% 0, 80% 100%, 0 100%);
+  animation: pb-sweep-up-right 700ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.pb-wipe--down-left {
+  animation-name: pb-sweep-down-left;
+}
+
+.pb-wipe-fill {
+  position: absolute;
+  inset: 0 14px;
+  clip-path: polygon(20% 0, 100% 0, 80% 100%, 0 100%);
+  background:
+    repeating-linear-gradient(92deg, transparent 0 14px, color-mix(in srgb, var(--wood-shade) 45%, transparent) 14px 16px),
+    linear-gradient(to right, var(--earth-moss), var(--wood) 35%, var(--wood-shade) 70%, var(--blight-ember-red));
+}
+
+.pb-wipe--down-left .pb-wipe-fill {
+  background:
+    repeating-linear-gradient(92deg, transparent 0 14px, color-mix(in srgb, var(--wood-shade) 45%, transparent) 14px 16px),
+    linear-gradient(to left, var(--blight-ember-red), var(--wood) 35%, var(--wood-shade) 70%, var(--earth-moss));
+}
+
+@keyframes pb-sweep-up-right {
+  from { translate: -125% 15%; }
+  to { translate: 225% -15%; }
+}
+
+@keyframes pb-sweep-down-left {
+  from { translate: 225% -15%; }
+  to { translate: -125% 15%; }
+}
+
+/* ---- Banner sign ---- */
+
+.pb-sign {
+  display: grid;
+  place-items: center;
+  width: min(760px, 90%);
+  height: 120px;
+  opacity: 0;
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 3px 0 var(--ink);
+}
+
+/* Pop: 150 ms anticipation, 200 ms drop with overshoot to 1.1x, 120 ms settle to 1.0. */
+.pb-sign--pop {
+  animation: pb-pop 320ms ease-out 150ms both;
+}
+
+.pb-sign--hold {
+  opacity: 1;
+  animation: pb-wobble 1200ms ease-in-out infinite;
+}
+
+.pb-sign--out {
+  animation: pb-out 250ms ease-in both;
+}
+
+@keyframes pb-pop {
+  from { opacity: 0; transform: translateY(-70px) scale(0.6); }
+  62.5% { opacity: 1; transform: translateY(0) scale(1.1); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes pb-wobble {
+  25% { transform: rotate(2deg); }
+  75% { transform: rotate(-2deg); }
+}
+
+@keyframes pb-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-60px); }
+}
+
+/* Reduced motion: no scale, wobble or wipe; just a fade (timings come from REDUCED_BANNER_TIMINGS). */
+.phase-banner-layer--reduced .pb-sign--pop {
+  animation: pb-fade-in 150ms linear both;
+}
+
+.phase-banner-layer--reduced .pb-sign--hold {
+  animation: none;
+}
+
+.phase-banner-layer--reduced .pb-sign--out {
+  animation: pb-fade-out 150ms linear both;
+}
+
+@keyframes pb-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pb-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
