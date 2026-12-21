@@ -9,6 +9,7 @@ export const PALETTE = {
   skinShade: "#D9A47A",
   earth: { moss: "#6B8E3D", deepForest: "#2F5D3A", leafOlive: "#8A9A4B", soilBrown: "#6B4A2F", hayGold: "#D9B24C" },
   blight: { ashBlack: "#1E1B1A", charredGray: "#4A4542", emberRed: "#C8402A", moltenOrange: "#F07A2B" },
+  mood: { dusk: "#4A4E80" }, // gun-phase dusk grade (blue-violet), multiplied over the arena
   board: { light: "#E2C27D", dark: "#9A6B45" },
   team: {
     p1: { name: "forest", base: "#2F5D3A", shade: "#1F3F27", highlight: "#5C8F5A" },
