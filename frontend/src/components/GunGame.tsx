@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Color, DisplayMode, Engine } from "excalibur";
+import { PALETTE } from "@chess-boxing/types/palette";
 import type { ProjectileState } from "../../../types/index";
 import {
   ARENA_HEIGHT,
@@ -8,8 +9,8 @@ import {
   PLAYER_RADIUS,
   type PlayerGunState,
 } from "../game/arena";
-import { GROUND_COLOR } from "../game/draw";
 import { createScene } from "../game/scene";
+import { worldToView } from "../game/view";
 import { useGunInput, type GunInputSocket } from "../hooks/useGunInput";
 import { GunHud } from "./GunHud";
 
@@ -52,8 +53,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
   const scale = useFitScale(fitRef);
 
   // The engine loop reads the latest server state through this ref instead of being rebuilt on every update.
-  const latest = useRef({ gunState, coverHp, projectiles });
-  latest.current = { gunState, coverHp, projectiles };
+  const latest = useRef({ gunState, coverHp, projectiles, aim: { x: 0, y: 0 } });
 
   const input = useGunInput({
     socket,
@@ -62,10 +62,12 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
     // Same rule as the server: breakable cover with no HP left no longer blocks movement.
     getCovers: () => COVERS.filter((c) => (latest.current.coverHp[c.id] ?? 1) > 0),
   });
+  latest.current = { gunState, coverHp, projectiles, aim: input.crosshair };
   const positionRef = input.positionRef;
   const reconcile = input.reconcile;
 
   const me = gunState[playerColor];
+  const crosshair = worldToView(input.crosshair, playerColor);
 
   // Reconcile local prediction with the server: on first state, while dead, on respawn and on large drift.
   const synced = useRef(false);
@@ -89,20 +91,21 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
       width: ARENA_WIDTH,
       height: ARENA_HEIGHT,
       displayMode: DisplayMode.Fixed,
-      backgroundColor: Color.fromHex(GROUND_COLOR),
+      backgroundColor: Color.fromHex(PALETTE.earth.moss),
     });
     const other = playerColor === "p1" ? "p2" : "p1";
-    const sync = createScene(engine);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sync = createScene(engine, playerColor, reducedMotion);
     engine.on("preupdate", (e) => {
-      const { gunState: g, coverHp: hp, projectiles: shots } = latest.current;
+      const { gunState: g, coverHp: hp, projectiles: shots, aim } = latest.current;
       sync(
         {
           me: g[playerColor],
           opponent: g[other],
           myPosition: positionRef.current,
-          playerColor,
           coverHp: hp,
           projectiles: shots,
+          aim,
         },
         e.elapsed,
       );
@@ -126,7 +129,7 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
               transform: `scale(${scale})`,
               transformOrigin: "top left",
               cursor: "none",
-              background: GROUND_COLOR,
+              background: PALETTE.earth.moss,
             }}
             onMouseMove={input.onMouseMove}
             onClick={input.onShoot}
@@ -135,8 +138,8 @@ export function GunGame({ gunState, coverHp, projectiles, playerColor, socket }:
             <div
               style={{
                 position: "absolute",
-                left: input.crosshair.x - PLAYER_RADIUS / 2,
-                top: input.crosshair.y - PLAYER_RADIUS / 2,
+                left: crosshair.x - PLAYER_RADIUS / 2,
+                top: crosshair.y - PLAYER_RADIUS / 2,
                 width: PLAYER_RADIUS,
                 height: PLAYER_RADIUS,
                 border: "2px solid #d94141",

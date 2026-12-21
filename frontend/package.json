@@ -11,15 +11,11 @@
   },
   "dependencies": {
     "@chess-boxing/types": "*",
-    "@chrisoakman/chessboardjs": "^1.0.0",
     "excalibur": "^1.0.1",
-    "jquery": "^4.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@types/chessboardjs": "^0.3.6",
-    "@types/jquery": "^4.0.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.1",

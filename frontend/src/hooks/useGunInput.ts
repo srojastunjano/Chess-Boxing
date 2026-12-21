@@ -12,6 +12,7 @@ import {
   toKey,
   type KeysPressed,
 } from "../game/input";
+import { viewDirToWorld, viewToWorld } from "../game/view";
 
 export interface GunInputSocket {
   send: (message: Message) => boolean;
@@ -31,8 +32,9 @@ export interface UseGunInput {
   onMouseMove: (e: { clientX: number; clientY: number; currentTarget: Element }) => void;
   /** Fire at the current aim. */
   onShoot: () => void;
-  /** Set the crosshair (arena coordinates) directly. */
+  /** Set the crosshair (world coordinates) directly. */
   updateCrosshair: (pos: Vec2) => void;
+  /** Crosshair in world coordinates; convert with worldToView to draw it. */
   crosshair: Vec2;
   /** Locally predicted position; read each frame. */
   positionRef: { readonly current: Vec2 };
@@ -50,6 +52,8 @@ export function useGunInput({ socket, playerColor, arena, getCovers }: UseGunInp
   const positionRef = useRef<Vec2>({ ...(playerColor === "p1" ? P1_SPAWN : P2_SPAWN) });
   const sendRef = useRef(socket.send);
   sendRef.current = socket.send;
+  const playerColorRef = useRef(playerColor);
+  playerColorRef.current = playerColor;
   const getCoversRef = useRef(getCovers);
   getCoversRef.current = getCovers;
 
@@ -87,7 +91,8 @@ export function useGunInput({ socket, playerColor, arena, getCovers }: UseGunInp
       const now = performance.now();
       const dt = now - last;
       last = now;
-      const dir = directionFromKeys(keysRef.current);
+      // Keys are screen-space (W = up); prediction and the server work in world space.
+      const dir = viewDirToWorld(directionFromKeys(keysRef.current), playerColorRef.current);
       const moving = dir.x !== 0 || dir.y !== 0;
       if (moving) positionRef.current = stepPosition(positionRef.current, dir, MAX_SPEED, dt, getCoversRef.current?.());
       if (moving || wasMoving) {
@@ -110,11 +115,12 @@ export function useGunInput({ socket, playerColor, arena, getCovers }: UseGunInp
 
   const onMouseMove = useCallback<UseGunInput["onMouseMove"]>(
     (e) => {
+      // The mouse is over the (possibly rotated) view; the crosshair and aim are kept in world coordinates.
       updateCrosshair(
-        clientToArena(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()),
+        viewToWorld(clientToArena(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()), playerColor),
       );
     },
-    [updateCrosshair],
+    [updateCrosshair, playerColor],
   );
 
   const onShoot = useCallback(() => {

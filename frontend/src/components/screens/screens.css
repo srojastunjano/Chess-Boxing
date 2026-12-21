@@ -1,0 +1,349 @@
+/* Home, waiting, victory and connection screens (docs/art/ui.md section 7). Palette vars only. */
+
+.scene {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--scene-h, 100vh);
+  overflow: hidden;
+  text-align: center;
+}
+
+.scene-content {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  padding: 0 16px;
+}
+
+.scene-chars {
+  position: absolute;
+  z-index: 1;
+  bottom: 24px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 90px;
+  pointer-events: none;
+}
+
+.scene-chars--mid {
+  justify-content: center;
+  gap: min(520px, 38vw);
+  padding: 0;
+}
+
+.scene-silhouette {
+  opacity: 0.45;
+  filter: brightness(0);
+}
+
+/* Transient App messages (connecting, server error, new room code) float over the painted scenes. */
+main:has(> .scene) > p {
+  position: fixed;
+  z-index: 10;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 9px 6px 10px 7px;
+  background: var(--parchment);
+  color: var(--ink);
+}
+
+main:has(> .scene) > p[role="alert"] {
+  background: var(--blight-ember-red);
+  color: var(--parchment);
+}
+
+main:has(> .scene) > p:nth-of-type(2) { top: 60px; }
+main:has(> .scene) > p:nth-of-type(3) { top: 108px; }
+
+.logo {
+  margin: 0 0 24px;
+  font-size: clamp(48px, 7vw, 96px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--earth-hay-gold);
+  text-shadow: 0 5px 0 var(--ink), 4px 8px 0 var(--ink);
+}
+
+/* ---- Signs ---- */
+
+.panel.sign {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: 520px;
+  max-width: 100%;
+  padding: 18px 28px 22px;
+}
+
+.sign h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 400;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.sign small {
+  font-size: 14px;
+}
+
+.sign--hanging {
+  margin-top: 28px;
+  transform-origin: 50% -28px;
+  animation: sign-swing 2.4s ease-out 1;
+}
+
+.sign--hanging::before,
+.sign--hanging::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  width: 8px;
+  height: 28px;
+  border: 2px solid var(--ink);
+  background: repeating-linear-gradient(45deg, var(--earth-hay-gold) 0 4px, var(--wood) 4px 8px);
+}
+
+.sign--hanging::before { left: 56px; }
+.sign--hanging::after { right: 56px; }
+
+@keyframes sign-swing {
+  0% { transform: rotate(1.5deg); }
+  25% { transform: rotate(-1.1deg); }
+  50% { transform: rotate(0.6deg); }
+  75% { transform: rotate(-0.3deg); }
+  100% { transform: rotate(0); }
+}
+
+/* ---- Room code ---- */
+
+.room-code {
+  display: flex;
+  gap: 8px;
+}
+
+.room-code-cell {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 66px;
+  border: 4px solid var(--ink);
+  border-radius: 8px 5px 9px 6px;
+  background: var(--parchment);
+  color: var(--ink);
+  font: 38px var(--font-display);
+}
+
+.room-code-cell:empty::after {
+  content: "";
+  width: 20px;
+  height: 4px;
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.code-field {
+  position: relative;
+}
+
+/* The real input covers the cells: typing, paste and focus work on one native textbox. */
+.code-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: text;
+  caret-color: transparent;
+}
+
+.code-field:focus-within .room-code-cell--active {
+  outline: 4px solid var(--earth-hay-gold);
+  outline-offset: 2px;
+}
+
+.code-field--error .room-code-cell {
+  border-color: var(--blight-ember-red);
+}
+
+/* ---- Buttons ---- */
+
+.go {
+  font: 30px var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 36px;
+  color: var(--ink);
+  background: var(--earth-hay-gold);
+  border: 4px solid var(--ink);
+  border-radius: 12px 8px 13px 9px;
+  box-shadow: 0 5px 0 var(--ink);
+  cursor: pointer;
+}
+
+.go:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.go:focus-visible {
+  outline: 3px solid var(--parchment);
+  outline-offset: 3px;
+}
+
+.go:disabled {
+  background: color-mix(in srgb, var(--parchment) 55%, var(--wood));
+  border-style: dashed;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.go--secondary {
+  background: var(--parchment);
+}
+
+/* The waiting sign keeps the exact status line, small and secondary. */
+.waiting-status {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+/* ---- Victory ---- */
+
+.panel.ribbon {
+  margin-bottom: 14px;
+  padding: 4px 56px 8px;
+  font: clamp(36px, 4.7vw, 64px) var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--parchment);
+  text-shadow: 0 4px 0 var(--ink);
+}
+
+.victory-headline {
+  margin: 0 0 14px;
+  font-size: clamp(44px, 5.3vw, 72px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--earth-hay-gold);
+  text-shadow: 0 4px 0 var(--ink), 3px 6px 0 var(--ink);
+}
+
+.victory-sub {
+  margin: -6px 0 14px;
+  font: 28px var(--font-display);
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.panel.stats {
+  width: 520px;
+  max-width: 100%;
+  padding: 14px 24px 16px;
+  text-align: left;
+}
+
+.stats table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats th {
+  padding-bottom: 4px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+}
+
+.stats td {
+  padding: 3px 0;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+.stats td:not(:first-child),
+.stats th:not(:first-child) {
+  text-align: center;
+}
+
+.stats .stats-key td {
+  background: color-mix(in srgb, var(--earth-hay-gold) 45%, transparent);
+  font-weight: 800;
+}
+
+.stats .stats-chip {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--blight-molten-orange);
+}
+
+.victory-buttons {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  margin: 16px 0 0;
+}
+
+.no-contest {
+  align-self: end;
+  margin-bottom: 40px;
+  font: 24px var(--font-display);
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+/* ---- Connection overlay ---- */
+
+.conn {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.conn .sign {
+  max-width: 92vw;
+}
+
+.conn-error {
+  margin: 0;
+  font-size: 18px;
+}
+
+.ring {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 5px solid var(--ink);
+  background: conic-gradient(var(--earth-hay-gold) 0 calc(var(--ring) * 1%), var(--parchment) 0);
+}
+
+.ring b {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--parchment);
+  color: var(--ink);
+  font: 22px var(--font-display);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign--hanging { animation: none; }
+}

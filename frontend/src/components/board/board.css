@@ -1,0 +1,134 @@
+/* Painted chess board (docs/art/ui.md section 5). Palette vars only; sizes come from --sq and --frame set by ChessBoard. */
+
+.cb {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  color: var(--parchment);
+}
+
+/* Painted wash of hay gold behind the board; box-shadow does not add scrollable overflow. */
+.cb::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 0 200px 90px color-mix(in srgb, var(--earth-hay-gold) 28%, transparent);
+}
+
+.cb-clock {
+  height: 26px;
+  font: 700 17px/26px var(--font-body);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.cb-clock--turn {
+  font-weight: 800;
+  color: var(--earth-hay-gold);
+}
+
+.cb .cb-frame {
+  position: relative;
+  padding: var(--frame);
+}
+
+.cb-grid {
+  position: relative;
+  border: 3px solid var(--ink);
+  box-sizing: content-box;
+  user-select: none;
+}
+
+.cb-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.cb-sq {
+  position: absolute;
+}
+
+.cb-sq:hover {
+  outline: 2px solid var(--parchment);
+  outline-offset: -2px;
+}
+
+.cb-sq--anim {
+  z-index: 5;
+}
+
+.cb-piece,
+.cb-ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cb-piece {
+  pointer-events: auto;
+}
+
+.cb-piece canvas,
+.cb-ghost canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+.cb-coord {
+  position: absolute;
+  font: 800 14px/1 var(--font-body);
+  color: var(--parchment);
+  text-shadow: 0 1px 0 var(--ink);
+  pointer-events: none;
+}
+
+.cb-msg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 26px;
+  font: 800 15px var(--font-body);
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.cb-note {
+  padding: 1px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 8px 5px 9px 6px;
+  color: var(--ink);
+  background: var(--parchment);
+  text-shadow: none;
+}
+
+.cb-note--status {
+  background: var(--earth-hay-gold);
+}
+
+.cb-note--error {
+  border-color: var(--blight-ember-red);
+}
+
+.cb-glow {
+  animation: cb-pulse 1s ease-in-out infinite;
+}
+
+@keyframes cb-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-glow {
+    animation: none;
+  }
+}

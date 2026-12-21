@@ -13,7 +13,9 @@ open docs/art/studies/arena-ground.html            # p5 ground study (needs netw
 | Piece | File | Role |
 |---|---|---|
 | Arena mock target | `frontend/src/dev/targets/pages/Arena.tsx` | Controls and canvas, title "Arena mock" |
-| Draw helpers (pure) | `frontend/src/dev/targets/arena/{field,ground,cover,mood,scene}.ts` | Vitality field and ramp, ground bake, cover art, mood, composition |
+| Draw helpers (pure) | `frontend/src/art/arena/{field,ground,cover}.ts` | Vitality field and ramp, ground bake, cover art; used by the game and the target |
+| Mood (pure) | `frontend/src/art/arena/mood.ts` | Tier darkening, tints, fog, ash, vignette; used by the game (`game/scene.ts`, gun phase) and the target |
+| Target composition | `frontend/src/dev/targets/arena/scene.ts` | Target-only composition |
 | Ground study | `docs/art/studies/arena-ground.{md,html}` | Philosophy and the generative viewer (p5, standalone) |
 
 ![Arena mock, chess phase, tier 1](img/arena-chess-tier1.png)
@@ -187,7 +189,7 @@ Light is fixed in screen space: key light top-left, shade bands lower-right, sha
 | Shadows | Length 1.0 | Length 1.8 ("long shadows") |
 | Ambient (spec) | Fireflies | Mushroom glow, fog |
 
-The dusk hue is not a palette token. Proposal: add `mood.dusk` (blue-violet) to `types/palette.ts`; the mock holds it as one local constant until then.
+The dusk hue is the palette token `mood.dusk` (blue-violet, E5 adopted).
 
 ### 5.2 Tier darkening and finale
 
@@ -269,8 +271,8 @@ Owner decides; accepted items move to DESIGN.md with its decision log. These ext
 | E1 | Name the zones (Base Court, West Ruins, Center Rocks, North Grove, South Scree, Plains) and close the DESIGN section 10 "zones" item | 1 | Owner |
 | E2 | One shared ground seed; half of each cover decided by the sign of the vitality field at its center | 2, 3.1 | Owner, then game PR |
 | E3 | Stage 3 broken remnant art (stump, rubble) instead of removing broken cover entirely | 3.2 | Owner |
-| E4 | Per-phase grade, shadow length (1.0 vs 1.8), firefly/mushroom/fog counts | 4, 5.1 | Playtest |
-| E5 | Add `mood.dusk` (blue-violet) token to `types/palette.ts` | 5.1 | Owner |
-| E6 | Finale overlay below characters; vignette above | 5.2 | Owner |
+| E4 | Per-phase grade, shadow length (1.0 vs 1.8), firefly/mushroom/fog counts | 4, 5.1 | Adopted as written for the gun phase in game (fog, ash; mushrooms and fireflies not drawn yet); tune in playtest |
+| E5 | Add `mood.dusk` (blue-violet) token to `types/palette.ts` | 5.1 | Adopted |
+| E6 | Finale overlay below characters; vignette above | 5.2 | Adopted (in game) |
 | E7 | Character vs opposite-half ground contrast (team fills as low as 1.06:1): rim, ground pool, or accept outline | 5.3 | Character chapter |
 | E8 | Buried 16 x 8 board nod in the ground (default off in game) | 2 | Owner |

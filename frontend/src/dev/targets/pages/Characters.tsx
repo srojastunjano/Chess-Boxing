@@ -1,36 +1,61 @@
 import { PALETTE, type TeamId } from "@chess-boxing/types/palette";
 import type { Piece } from "@chess-boxing/types/weapons";
-import { hitPose, hopPose, idlePose, restPose, withExpression, type Expression, type Pose } from "../../../art/pose";
+import {
+  POSE_MS,
+  deathPose,
+  dizzyPhase,
+  hitPose,
+  hopPose,
+  idlePose,
+  lungePose,
+  recoilPose,
+  reloadPose,
+  restPose,
+  runPose,
+  slumpPose,
+  spawnPose,
+  tierUpPose,
+  withExpression,
+  type Expression,
+  type Pose,
+} from "../../../art/pose";
 import { PIECE_SPECS } from "../../../art/pieces";
-import { Sprite, groundY, measure, useClock, type SpriteProps } from "../characters/helpers";
-import { drawEyes, drawMotif, proposedTeam } from "../characters/proposal";
+import { Sprite, groundY, measure, useClock } from "../characters/helpers";
 import "../characters/characters.css";
 
 export const title = "Character sheet";
 
 const PIECES: Piece[] = ["pawn", "knight", "bishop", "rook", "queen", "king"];
 const TEAMS: TeamId[] = ["p1", "p2"];
-const EXPRESSIONS: Expression[] = ["neutral", "wince", "grin", "sweat", "fumble"];
+const EXPRESSIONS: Expression[] = ["neutral", "wince", "grin", "sweat", "fumble", "ko", "dizzy"];
 const TRIGGERS: Record<Expression, string> = {
   neutral: "idle, waiting",
   wince: "hit",
   grin: "kill, capture",
   sweat: "low HP, in check",
   fumble: "reload",
+  ko: "death, checkmate loser",
+  dizzy: "respawn, post-checkmate",
 };
-/** Loop lengths for the progress-based poses; Proposal, pose.ts only takes 0..1. */
-const HOP_MS = 700;
-const HIT_MS = 600;
 const DEUTAN = "0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-function Loop({ kind, piece = "pawn" }: { kind: "idle" | "hop" | "hit"; piece?: Piece }) {
+/** A looping demo: one-shots get 500 ms of rest between plays, time-based poses run continuously. */
+function Loop({ label, ms, pose, piece = "pawn" }: { label: string; ms: number; pose: (t: number, p: number) => Pose; piece?: Piece }) {
   const t = useClock();
-  const ms = kind === "hop" ? HOP_MS : HIT_MS;
-  const p = (t % (ms + 500)) / ms; // 500 ms of rest between loops
-  const pose = kind === "idle" ? idlePose(t) : kind === "hop" ? hopPose(p) : hitPose(p);
-  return <Sprite piece={piece} team={PALETTE.team.p1} size={112} pose={pose} />;
+  const p = (t % (ms + 500)) / ms;
+  return (
+    <div className="tchar-cell">
+      <Sprite piece={piece} team={PALETTE.team.p1} size={112} pose={pose(t, Math.min(p, 1))} />
+      {label}
+    </div>
+  );
+}
+
+function Dizzy({ piece = "pawn", size }: { piece?: Piece; size: number }) {
+  const t = useClock();
+  return <Sprite piece={piece} team={PALETTE.team.p1} size={size} pose={{ ...withExpression(restPose(), "dizzy"), dizzyPhase: dizzyPhase(t) }} />;
 }
 
 function Film({ title: label, frames, pose, ms }: { title: string; frames: number[]; pose: (p: number) => Pose; ms: number }) {
@@ -49,27 +74,15 @@ function Film({ title: label, frames, pose, ms }: { title: string; frames: numbe
   );
 }
 
-const withMotif = (piece: Piece, team: TeamId): Partial<SpriteProps> =>
-  piece === "pawn" || piece === "rook"
-    ? { team: proposedTeam(team), extra: (ctx) => drawMotif(ctx, piece, team, 88) }
-    : {};
-
 function Views({ filter, label }: { filter?: string; label: string }) {
-  const rows: { name: string; proposed: boolean }[] = [
-    { name: "Current kit", proposed: false },
-    { name: "Proposal", proposed: true },
-  ];
   return (
     <figure className="tchar-view">
       <div style={filter ? { filter } : undefined}>
-        {rows.map(({ name, proposed }) => (
-          <div key={name} className="tchar-row">
-            <span className="tchar-rowlabel">{name}</span>
-            {(["pawn", "rook"] as const).flatMap((piece) =>
-              TEAMS.map((team) => (
-                <Sprite key={piece + team} piece={piece} size={88} team={PALETTE.team[team]} {...(proposed ? withMotif(piece, team) : {})} />
-              )),
-            )}
+        {TEAMS.map((team) => (
+          <div key={team} className="tchar-row">
+            {PIECES.map((piece) => (
+              <Sprite key={piece} piece={piece} size={64} team={PALETTE.team[team]} />
+            ))}
           </div>
         ))}
       </div>
@@ -105,65 +118,85 @@ export default function CharactersTarget() {
         </div>
       ))}
 
-      <h3>(b) Silhouettes, 32 and 64 px (solid ink), with 32 px color for reference</h3>
+      <h3>(b) Silhouettes, 32 and 64 px (solid ink): forest rounded, ember angular</h3>
       <div className="tchar-stage">
-        {[32, 64].map((size) => (
-          <div key={size} className="tchar-row">
+        {[32, 64].flatMap((size) =>
+          TEAMS.map((team) => (
+            <div key={size + team} className="tchar-row">
+              {PIECES.map((piece) => (
+                <Sprite key={piece} piece={piece} team={PALETTE.team[team]} size={size} silhouette />
+              ))}
+            </div>
+          )),
+        )}
+        {TEAMS.map((team) => (
+          <div key={team} className="tchar-row">
             {PIECES.map((piece) => (
-              <Sprite key={piece} piece={piece} team={PALETTE.team.p1} size={size} silhouette />
+              <Sprite key={piece} piece={piece} team={PALETTE.team[team]} size={32} />
             ))}
           </div>
         ))}
-        <div className="tchar-row">
-          {PIECES.map((piece) => (
-            <Sprite key={piece} piece={piece} team={PALETTE.team.p1} size={32} />
-          ))}
-        </div>
       </div>
 
-      <h3>(c) Expressions: kit (first five) and Proposal (KO, dizzy)</h3>
+      <h3>(c) Expressions (the dizzy spiral turns once per {POSE_MS.spawn + 100} ms)</h3>
       <div className="tchar-stage tchar-row">
         {EXPRESSIONS.map((x) => (
           <div key={x} className="tchar-cell">
-            <Sprite piece="pawn" team={PALETTE.team.p1} size={SIZE} pose={withExpression(restPose(), x)} />
+            {x === "dizzy" ? <Dizzy size={SIZE} /> : <Sprite piece="pawn" team={PALETTE.team.p1} size={SIZE} pose={withExpression(restPose(), x)} />}
             {x}
             <br />
             {TRIGGERS[x]}
           </div>
         ))}
-        {(["ko", "dizzy"] as const).map((k) => (
-          <div key={k} className="tchar-cell">
-            <Sprite piece="pawn" team={PALETTE.team.p1} size={SIZE} extra={(ctx) => drawEyes(ctx, "pawn", k, SIZE)} />
-            {k} (proposal)
-            <br />
-            {k === "ko" ? "death, checkmate loser" : "stun, respawn"}
+      </div>
+
+      <h3>(d) Animation: loops and one-shots (one-shots repeat after 500 ms of rest)</h3>
+      <div className="tchar-stage">
+        <div className="tchar-row">
+          <Loop label={`idle ${POSE_MS.idle} ms loop`} ms={POSE_MS.idle} pose={(t) => idlePose(t)} />
+          <Loop label={`hop ${POSE_MS.hop} ms`} ms={POSE_MS.hop} pose={(_, p) => hopPose(p)} />
+          <Loop label={`hit ${POSE_MS.hit} ms`} ms={POSE_MS.hit} pose={(_, p) => hitPose(p)} />
+          <Loop label={`run ${POSE_MS.run} ms loop, vx 1`} ms={POSE_MS.run} pose={(t) => runPose(t, 1)} />
+          <Loop label={`run, vx -1`} ms={POSE_MS.run} pose={(t) => runPose(t, -1)} />
+          <Loop label={`recoil ${POSE_MS.recoil} ms (aim right)`} ms={POSE_MS.recoil} pose={(_, p) => recoilPose(p, 1, 0)} />
+          <Loop label={`reload ${POSE_MS.reload} ms`} ms={POSE_MS.reload} pose={(_, p) => reloadPose(p)} />
+        </div>
+        <div className="tchar-row">
+          <Loop label={`death ${POSE_MS.death} ms`} ms={POSE_MS.death} pose={(_, p) => deathPose(p)} />
+          <Loop label={`spawn ${POSE_MS.spawn} ms`} ms={POSE_MS.spawn} pose={(_, p) => spawnPose(p)} />
+          <Loop label={`tier-up ${POSE_MS.tierUp} ms`} ms={POSE_MS.tierUp} pose={(_, p) => tierUpPose(p)} />
+          <Loop label={`lunge ${POSE_MS.lunge} ms (right)`} ms={POSE_MS.lunge} pose={(_, p) => lungePose(p, 0)} />
+          <Loop label="slump loop (loser)" ms={POSE_MS.idle} pose={(t) => slumpPose(t)} />
+          <Loop label="slump, ko" ms={POSE_MS.idle} pose={(t) => slumpPose(t, 0, "ko")} />
+        </div>
+        <Film title="hop" frames={[0, 0.18, 0.3, 0.5, 0.78, 0.9, 1]} pose={hopPose} ms={POSE_MS.hop} />
+        <Film title="hit" frames={[0, 0.1, 0.3, 0.55, 1]} pose={hitPose} ms={POSE_MS.hit} />
+        <Film title="death" frames={[0, 0.15, 0.35, 0.55, 0.75, 1]} pose={deathPose} ms={POSE_MS.death} />
+        <Film title="spawn" frames={[0, 0.2, 0.4, 0.7, 1]} pose={spawnPose} ms={POSE_MS.spawn} />
+        <Film title="tier-up" frames={[0, 0.2, 0.4, 0.55, 0.75, 1]} pose={tierUpPose} ms={POSE_MS.tierUp} />
+        <Film title="lunge" frames={[0, 0.25, 0.5, 0.75, 1]} pose={(p) => lungePose(p, 0)} ms={POSE_MS.lunge} />
+        <Film title="reload" frames={[0, 0.2, 0.6, 0.75, 1]} pose={reloadPose} ms={POSE_MS.reload} />
+      </div>
+
+      <h3>(e) Facing: the knight mirrors its muzzle and mane with pose.facing</h3>
+      <div className="tchar-stage tchar-row">
+        {([1, -1] as const).map((facing) => (
+          <div key={facing} className="tchar-cell">
+            <Sprite piece="knight" team={PALETTE.team.p1} size={SIZE} pose={{ ...restPose(), facing }} />
+            <Sprite piece="knight" team={PALETTE.team.p2} size={SIZE} pose={{ ...restPose(), facing }} />
+            facing {facing}
           </div>
         ))}
       </div>
 
-      <h3>(d) Animation: idle, hop ({HOP_MS} ms), hit ({HIT_MS} ms), each looping with a 500 ms rest</h3>
-      <div className="tchar-stage">
-        <div className="tchar-row">
-          {(["idle", "hop", "hit"] as const).map((kind) => (
-            <div key={kind} className="tchar-cell">
-              <Loop kind={kind} />
-              {kind} {kind === "idle" ? "3200 ms loop" : `${kind === "hop" ? HOP_MS : HIT_MS} ms one-shot`}
-            </div>
-          ))}
-        </div>
-        <Film title="hop" frames={[0, 0.18, 0.3, 0.5, 0.78, 0.9, 1]} pose={hopPose} ms={HOP_MS} />
-        <Film title="hit" frames={[0, 0.1, 0.3, 0.55, 1]} pose={hitPose} ms={HIT_MS} />
-      </div>
-
-      <h3>(e) Team-ID Proposal: pawn and rook, color / simulated deuteranopia / grayscale</h3>
-      <p>Per view, top row is the current kit, bottom row the proposal: P1 pawn, P2 pawn, P1 rook, P2 rook.</p>
+      <h3>(f) Team ID at 64 px: color / simulated deuteranopia / grayscale (top row forest, bottom ember)</h3>
       <div className="tchar-views">
         <Views label="Color" />
         <Views filter="url(#tchar-deutan)" label="Deuteranopia (simulated)" />
         <Views filter="grayscale(1)" label="Grayscale" />
       </div>
 
-      <h3>(f) Weapon hold Proposal: pivot at shoulder height, grip 0.28 size out along the aim</h3>
+      <h3>(g) Weapon hold Proposal: pivot at shoulder height, grip 0.28 size out along the aim</h3>
       <div className="tchar-stage tchar-row">
         {aims.map((aim) => (
           <div key={aim} className="tchar-cell">

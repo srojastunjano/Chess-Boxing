@@ -102,10 +102,11 @@ Computed with the WCAG relative-luminance formula from the palette tokens (the P
 | `ink` on disabled button fill (`parchment` 55% / `wood`) | Disabled button | 6.98 | Pass |
 | `earth.moss`, `earth.hayGold`, `blight.emberRed` on `ink` | HP fill vs track (non-text) | 4.29 / 8.04 / 3.26 | Pass (3:1) |
 | `earth.hayGold` on `wood` | Do not use | 2.90 | **Fail** |
-| `ink` on `wood`, `ink` on `board.dark` | Do not use | 2.77 / 2.90 | **Fail** |
-| `parchment` on `board.dark` | Do not use for text | 4.40 | **Fail** (near miss) |
+| `ink` on `wood` | Do not use | 2.77 | **Fail** |
+| `ink` on `board.dark` (character outline) | Piece outline on dark squares | 3.52 | Pass (3:1; was 2.90 before proposal 5) |
+| `parchment` on `board.dark` | Do not use for text | 3.63 | **Fail** |
 
-Findings: the current `.phase-timer` (hay gold straight on the wood gradient, top of the grain at 2.90) fails; the mock puts it on a `woodShade` plaque (4.91). Characters on `board.dark` squares have almost no fill contrast (`team.p2.base` 1.12, `team.p1.base` 1.37) and the `ink` outline is 2.90, below the 3:1 [README 3](README.md#3-arena-readability-hierarchy) promises; see Proposal 5 in [section 10](#10-open-decisions).
+Findings: the current `.phase-timer` (hay gold straight on the wood gradient, top of the grain at 2.90) fails; the mock puts it on a `woodShade` plaque (4.91). Characters on `board.dark` squares have almost no fill contrast (`team.p2.base` 1.12, `team.p1.base` 1.37) and the `ink` outline was 2.90, below the 3:1 [README 3](README.md#3-arena-readability-hierarchy) promises; resolved by Proposal 5 in [section 10](#10-open-decisions) (the fill contrast is still low, the outline carries the piece).
 
 ## 4. Components
 
@@ -329,7 +330,7 @@ All **Proposals**; owner decides, accepted items move into DESIGN.md with a deci
 | 2 | Tier-ladder visuals: ticks per player, circle/diamond markers, next-tier halo (open in DESIGN 10) | 4.3 | Owner |
 | 3 | Timer plaque on `woodShade` instead of gold on the wood gradient; last-10 s round-timer style | 3, 4.2 | Owner; fixes the failing current `.phase-timer` |
 | 4 | Ammo pips up to 12, number above; HP bands and low-HP hatch; ghost-bar timings; overlay fade under action | 4.4 | Owner and playtest |
-| 5 | `board.dark` fix: lighten the token, or give pieces a `parchment` 35% contact patch on dark squares (outline against `board.dark` is 2.90:1) | 3, 5 | Owner, then palette or kit PR |
+| 5 | **Resolved 2026-12-19:** `board.dark` lightened to `#9A6B45` (outline against it is now 3.52:1, was 2.90:1); no contact patch needed | 3, 5 | Done in the chess board PR |
 | 6 | Transition: banner timings, wipe direction, 1.5 s server intermission vs overlay only | 6 | Owner (touches game rules) |
 | 7 | Chess side rails (captured, moves); capture brackets; idle only for side to move | 2, 5 | Owner |
 | 8 | Screen details: hanging sign, error and opponent-left states, result table by reason | 7 | Owner |

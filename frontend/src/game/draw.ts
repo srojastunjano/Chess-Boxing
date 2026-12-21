@@ -1,11 +1,13 @@
-import { PLAYER_MAX_HP, WEAPONS, type Piece } from "@chess-boxing/types/weapons";
-import { ARENA_HEIGHT, ARENA_WIDTH, PLAYER_RADIUS, SAFE_ZONE, type Cover } from "./arena";
+import { PALETTE } from "@chess-boxing/types/palette";
+import { PLAYER_MAX_HP, type Piece } from "@chess-boxing/types/weapons";
+import { drawCharacter, drawShadow } from "../art/drawCharacter";
+import { idlePose } from "../art/pose";
+import { drawWeapon, naturalSize } from "../art/weapons/draw";
+import { PLAYER_RADIUS } from "./arena";
+import type { HitFx } from "./effects";
+import { gripOffset, isBehind, isFlipped } from "./hold";
 
 /** Pure canvas-2D drawing helpers; game/scene.ts wraps them in Excalibur actors. */
-
-export const GROUND_COLOR = "#6b8f47";
-export const P1_COLOR = "#ffffff";
-export const P2_COLOR = "#d94141";
 
 export const PIECE_GLYPH: Record<Piece, string> = {
   pawn: "♟",
@@ -24,221 +26,78 @@ export function coverStage(hp: number, maxHp: number): CoverStage {
   return f > 2 / 3 ? 0 : f > 1 / 3 ? 1 : 2;
 }
 
-/** Room around a cover rect so soft edges and shadows are not clipped. */
-export const COVER_PAD = 8;
+/** Characters are drawn 70 px tall (K7: pawn about 54, king about 71). */
+export const FIGHTER_SIZE = 70;
 
-/** Small deterministic PRNG so the ground looks the same on every client. */
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+/** Canvas for a fighter: feet (the collision centre) at (width / 2, feetY); room above for the HP bar, below for shadow, ring and a weapon aimed down. */
+export const FIGHTER_SPRITE = { width: 120, height: 150, feetY: 108 } as const;
 
-const GROUND_PATCHES = ["rgba(40,80,30,0.16)", "rgba(40,80,30,0.12)", "rgba(150,130,70,0.14)", "rgba(190,200,110,0.10)"];
+/** Moving bounce: peak lift (fraction of size) and period (ms); subtle on purpose. */
+const MOVE_LIFT = 0.03;
+const MOVE_BOUNCE_MS = 260;
 
-/** Grass with soft darker, earthy and lighter patches, plus faint corner safe-zone markers. No grid. */
-export function drawGround(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = GROUND_COLOR;
-  ctx.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
-
-  const rand = mulberry32(1600800);
-  for (let i = 0; i < 70; i++) {
-    ctx.fillStyle = GROUND_PATCHES[i % GROUND_PATCHES.length]!;
-    ctx.beginPath();
-    ctx.ellipse(
-      rand() * ARENA_WIDTH,
-      rand() * ARENA_HEIGHT,
-      40 + rand() * 110,
-      25 + rand() * 70,
-      rand() * Math.PI,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-  }
-
-  const corners: Array<[number, number, string]> = [
-    [0, 0, "rgba(255,255,255,0.14)"],
-    [ARENA_WIDTH - SAFE_ZONE, ARENA_HEIGHT - SAFE_ZONE, "rgba(255,255,255,0.14)"],
-    [0, ARENA_HEIGHT - SAFE_ZONE, "rgba(255,255,255,0.28)"], // P1 base
-    [ARENA_WIDTH - SAFE_ZONE, 0, "rgba(217,65,65,0.30)"], // P2 base
-  ];
-  ctx.setLineDash([5, 4]);
-  ctx.strokeStyle = "rgba(255,255,255,0.35)";
-  ctx.lineWidth = 1.5;
-  for (const [x, y, fill] of corners) {
-    ctx.fillStyle = fill;
-    ctx.fillRect(x, y, SAFE_ZONE, SAFE_ZONE);
-    ctx.strokeRect(x, y, SAFE_ZONE, SAFE_ZONE);
-  }
-  ctx.setLineDash([]);
-}
-
-function crack(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + dx * 0.5, y + dy * 0.3);
-  ctx.lineTo(x + dx * 0.4, y + dy * 0.7);
-  ctx.lineTo(x + dx, y + dy);
-  ctx.stroke();
-}
-
-/**
- * Draw one cover into a (w + 2*COVER_PAD) x (h + 2*COVER_PAD) canvas: stone ruin walls, round green
- * tree canopies and rounded grey-brown boulders. Damage shows as a darker tint and cracks.
- */
-export function drawCover(ctx: CanvasRenderingContext2D, c: Cover, stage: CoverStage): void {
-  const x = COVER_PAD;
-  const y = COVER_PAD;
-  const { w, h } = c;
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(0,0,0,0.35)";
-
-  if (c.kind === "wall") {
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.fillRect(x + 3, y + 4, w, h);
-    ctx.fillStyle = "#8a8d93";
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 3);
-    ctx.fill();
-    ctx.stroke();
-    // Weathered block lines along the long side.
-    ctx.strokeStyle = "rgba(0,0,0,0.22)";
-    ctx.lineWidth = 1;
-    const horizontal = w >= h;
-    for (let p = 30; p < (horizontal ? w : h) - 8; p += 30) {
-      ctx.beginPath();
-      if (horizontal) {
-        ctx.moveTo(x + p, y + 2);
-        ctx.lineTo(x + p, y + h - 2);
-      } else {
-        ctx.moveTo(x + 2, y + p);
-        ctx.lineTo(x + w - 2, y + p);
-      }
-      ctx.stroke();
-    }
-    return;
-  }
-
-  const cx = x + w / 2;
-  const cy = y + h / 2;
-  const damaged = stage > 0;
-  if (c.kind === "tree") {
-    const r = Math.min(w, h) / 2;
-    ctx.fillStyle = "rgba(0,0,0,0.2)";
-    ctx.beginPath();
-    ctx.arc(cx + 3, cy + 4, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = damaged ? (stage === 1 ? "#4a7a3a" : "#6d7a3c") : "#2f7d3b";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = damaged ? "rgba(120,150,70,0.5)" : "rgba(90,170,80,0.55)";
-    ctx.beginPath();
-    ctx.arc(cx - r * 0.25, cy - r * 0.25, r * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    ctx.fillStyle = "rgba(0,0,0,0.2)";
-    ctx.beginPath();
-    ctx.roundRect(x + 3, y + 4, w, h, Math.min(w, h) * 0.4);
-    ctx.fill();
-    ctx.fillStyle = stage === 0 ? "#7a6f62" : stage === 1 ? "#6a6055" : "#5a5148";
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, Math.min(w, h) * 0.4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.beginPath();
-    ctx.ellipse(cx - w * 0.12, cy - h * 0.15, w * 0.25, h * 0.2, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  if (damaged) {
-    ctx.strokeStyle = "rgba(30,20,10,0.65)";
-    ctx.lineWidth = 1.5;
-    crack(ctx, x + w * 0.25, y + h * 0.15, w * 0.2, h * 0.4);
-    if (stage === 2) {
-      crack(ctx, x + w * 0.8, y + h * 0.2, -w * 0.25, h * 0.45);
-      crack(ctx, x + w * 0.3, y + h * 0.9, w * 0.4, -h * 0.35);
-    }
-  }
-}
-
-/** Canvas size for a player sprite; the piece is centred, the HP bar sits above it. */
-export const PLAYER_SPRITE = { width: 64, height: 72 } as const;
-
-export interface PlayerSprite {
+export interface Fighter {
   piece: Piece;
   side: "p1" | "p2";
   hp: number;
   isMe: boolean;
+  moving: boolean;
+  /** Weapon tier held (index into WEAPONS) and the aim in view space (radians, 0 = right, y down). */
+  tier: number;
+  aim: number;
+  /** Hit squash in progress, from effects.hitSquash. */
+  hit: HitFx | null;
+  /** Render clock (ms); drives idle breathing, blink and the move bounce. */
+  timeMs: number;
 }
 
-/** Chess piece in the side colour on a soft base disc, with an HP bar above. */
-export function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerSprite): void {
-  const cx = PLAYER_SPRITE.width / 2;
-  const cy = PLAYER_SPRITE.height - 32;
+/**
+ * Kit character on a contact shadow (C5) holding its weapon (behind the body when aiming up the screen, mirrored when
+ * aimed left), with a small HP bar above; the own player gets a gold ring on the ground.
+ */
+export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter): void {
+  const cx = FIGHTER_SPRITE.width / 2;
+  const cy = FIGHTER_SPRITE.feetY;
+  const idle = idlePose(f.timeMs, f.side === "p1" ? 0 : 1);
+  const walk = f.moving
+    ? { ...idle, lift: MOVE_LIFT * Math.abs(Math.sin((f.timeMs / MOVE_BOUNCE_MS) * Math.PI)) }
+    : idle;
+  const pose = { ...walk, aim: f.aim, ...f.hit };
+  // The weapon sits at rest geometry (ignores squash and lean) so the muzzle never shifts (characters.md section 7).
+  const holdWeapon = () => {
+    const grip = gripOffset(f.piece, f.aim, FIGHTER_SIZE);
+    ctx.save();
+    ctx.translate(grip.x, grip.y);
+    ctx.rotate(f.aim);
+    if (isFlipped(f.aim)) ctx.scale(1, -1);
+    drawWeapon(ctx, f.tier, naturalSize(f.tier), f.side);
+    ctx.restore();
+  };
 
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.beginPath();
-  ctx.arc(cx, cy, PLAYER_RADIUS, 0, Math.PI * 2);
-  ctx.fill();
-  if (p.isMe) {
-    ctx.strokeStyle = "#ffd84a";
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (f.isMe) {
+    ctx.strokeStyle = PALETTE.earth.hayGold;
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, PLAYER_RADIUS + 3, (PLAYER_RADIUS + 3) * 0.45, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-
-  ctx.font = '34px "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", serif';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#111";
-  ctx.strokeText(PIECE_GLYPH[p.piece], cx, cy - 1);
-  ctx.fillStyle = p.side === "p1" ? P1_COLOR : P2_COLOR;
-  ctx.fillText(PIECE_GLYPH[p.piece], cx, cy - 1);
+  drawShadow(ctx, FIGHTER_SIZE, pose);
+  if (isBehind(f.aim)) holdWeapon();
+  drawCharacter(ctx, f.piece, PALETTE.team[f.side], pose, FIGHTER_SIZE);
+  if (!isBehind(f.aim)) holdWeapon();
+  ctx.restore();
 
   const barW = 40;
   const barH = 6;
   const bx = cx - barW / 2;
-  const by = 4;
-  const f = Math.max(0, Math.min(1, p.hp / PLAYER_MAX_HP));
-  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  const by = cy - FIGHTER_SIZE - 20;
+  const frac = Math.max(0, Math.min(1, f.hp / PLAYER_MAX_HP));
+  ctx.fillStyle = PALETTE.ink;
+  ctx.globalAlpha = 0.65;
   ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-  ctx.fillStyle = f > 0.5 ? "#4cd964" : f > 0.25 ? "#f5c542" : "#e5484d";
-  ctx.fillRect(bx, by, barW * f, barH);
-}
-
-/** Projectile colour per weapon tier (index into WEAPONS). */
-const PROJECTILE_COLORS = [
-  "#ffe27a", // Pistol
-  "#ffd0a0", // Revolver
-  "#ff5fd2", // Boing Blaster
-  "#5fe0ff", // Boomerang Gun
-  "#ffffff", // Submachine Gun
-  "#ffb347", // Pump Shotgun
-  "#ffb347", // Double-Barrel Shotgun
-  "#c58cff", // Burst Rifle
-  "#ff8c5a", // Assault Rifle
-  "#ff6b6b", // Marksman Rifle
-  "#d9e84c", // Light Machine Gun
-  "#7affc8", // Sniper Rifle
-  "#ff3b3b", // Laser Gun (hitscan, not normally in flight)
-  "#3a3a3a", // Grenade Launcher
-  "#ff7a1a", // Bazooka
-  "#cccccc", // Knife (melee, never in flight)
-];
-
-/** Splash weapons (Grenade Launcher, Bazooka) fire larger rounds than bullets. */
-export function projectileStyle(tier: number): { radius: number; color: string } {
-  return {
-    radius: WEAPONS[tier]?.splashRadius ? 8 : 3.5,
-    color: PROJECTILE_COLORS[tier] ?? "#ffffff",
-  };
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = frac > 0.5 ? PALETTE.earth.moss : frac > 0.25 ? PALETTE.earth.hayGold : PALETTE.blight.emberRed;
+  ctx.fillRect(bx, by, barW * frac, barH);
 }
