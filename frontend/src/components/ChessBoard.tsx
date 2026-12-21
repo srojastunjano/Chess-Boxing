@@ -121,8 +121,10 @@ export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gam
   // Where the piece in hand hangs: centred under the cursor, a little below so the cursor holds its body.
   const handAt = (x: number, y: number) => `translate(${x - sq / 2}px, ${y - sq * 0.6}px)`;
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    // The hand is positioned inside the grid's border, so measure from there.
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    pointer.current = { x: e.clientX - r.left - el.clientLeft, y: e.clientY - r.top - el.clientTop };
     if (selected && handRef.current) handRef.current.style.transform = handAt(pointer.current.x, pointer.current.y);
   };
 
