@@ -3,7 +3,8 @@ import type { CSSProperties, MouseEvent, RefObject } from "react";
 import { Panel } from "./ui/Panel";
 import { BoardArt } from "./board/BoardArt";
 import { GhostSprite, PieceSprite } from "./board/Sprites";
-import { checkedKing, clickSquare, diffBoards, displayPos, displaySquares, parseFen, turnOf, type MoveDiff } from "./board/chess";
+import { DROP_HIT_MS } from "./board/anim";
+import { checkedKing, clickSquare, diffBoards, displayPos, displaySquares, legalTargets, parseFen, turnOf, type MoveDiff } from "./board/chess";
 import { frameWidth, squareSize } from "./board/paint";
 import "./board/board.css";
 
@@ -73,42 +74,73 @@ export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gam
   const frame = frameWidth(sq);
   const reduced = usePrefersReducedMotion();
   const [selected, setSelected] = useState<string | null>(null);
-  // The latest move, found by diffing each new position against the previous one.
-  const [shown, setShown] = useState<{ fen: string; diff: MoveDiff | null }>({ fen, diff: null });
+  // A piece put down on a target, held over it until the server answers with the new position or a rejection.
+  const [placing, setPlacing] = useState<{ from: string; to: string } | null>(null);
+  // The latest move, found by diffing each new position against the previous one; `placed` is our own placed piece.
+  const [shown, setShown] = useState<{ fen: string; diff: MoveDiff | null; placed: string | null }>({ fen, diff: null, placed: null });
   if (shown.fen !== fen) {
-    setShown({ fen, diff: diffBoards(parseFen(shown.fen), parseFen(fen)) });
+    const next = diffBoards(parseFen(shown.fen), parseFen(fen));
+    const placed = placing && next?.moves.some((m) => m.from === placing.from && m.to === placing.to) ? placing.to : null;
+    setShown({ fen, diff: next, placed });
     setSelected(null);
+    setPlacing(null);
   }
   const diff = shown.diff;
+  // A rejected move puts the piece back on its square.
+  useEffect(() => {
+    if (error) setPlacing(null);
+  }, [error]);
 
   const board = useMemo(() => parseFen(fen), [fen]);
   const turn = turnOf(fen);
   const text = statusText(gameStatus);
   const checkSquare = checkedKing(board, turn);
+  const targets = useMemo(() => (selected ? legalTargets(fen, selected) : []), [fen, selected]);
+  // The piece in hand: picked up, or put down and waiting for the server.
+  const held = selected ?? placing?.from ?? null;
+  const handRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef({ x: 0, y: 0 });
 
-  // Hop offsets for pieces that just arrived (origin minus destination, in squares).
+  // Hop offsets for pieces that just arrived (origin minus destination, in squares); a placed piece drops instead.
   const hops = useMemo(() => {
     const out: Record<string, { dx: number; dy: number }> = {};
     for (const m of reduced ? [] : (diff?.moves ?? [])) {
+      if (m.to === shown.placed) continue;
       const from = displayPos(m.from, playerColor);
       const to = displayPos(m.to, playerColor);
       out[m.to] = { dx: from.col - to.col, dy: from.row - to.row };
     }
     return out;
-  }, [diff, playerColor, reduced]);
+  }, [diff, playerColor, reduced, shown.placed]);
   const captor = diff && diff.captured.length > 0 ? diff.moves[0].to : null;
   const ghosts = reduced ? [] : (diff?.captured ?? []);
   // Castling highlights the king's squares.
   const lastMoved = diff && (diff.moves.find((m) => m.piece[1] === "K") ?? diff.moves[0]);
   const lastMove = lastMoved ? [lastMoved.from, lastMoved.to] : [];
 
+  // Where the piece in hand hangs: centred under the cursor, a little below so the cursor holds its body.
+  const handAt = (x: number, y: number) => `translate(${x - sq / 2}px, ${y - sq * 0.6}px)`;
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (selected && handRef.current) handRef.current.style.transform = handAt(pointer.current.x, pointer.current.y);
+  };
+
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (placing) return;
+    handleMouseMove(e);
     const square = (e.target as HTMLElement).closest<HTMLElement>("[data-square]")?.dataset.square;
     if (!square) return;
-    const result = clickSquare({ board, turn, playerColor, selected, square, gameOver: text !== null });
+    const result = clickSquare({ board, turn, playerColor, selected, targets, square, gameOver: text !== null });
     setSelected(result.selected);
-    if (result.move) onMove(result.move.from, result.move.to);
+    if (result.move) {
+      setPlacing(result.move);
+      onMove(result.move.from, result.move.to);
+    }
   };
+
+  const placeAt = placing && displayPos(placing.to, playerColor);
+  const handTransform = placeAt ? `translate(${placeAt.col * sq}px, ${placeAt.row * sq}px)` : handAt(pointer.current.x, pointer.current.y);
 
   const top = playerColor === "w" ? "b" : "w";
   const clock = (c: "w" | "b") => (
@@ -125,30 +157,44 @@ export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gam
     <div ref={rootRef} className="cb" style={{ "--sq": `${sq}px`, "--frame": `${frame}px` } as CSSProperties}>
       {clock(top)}
       <Panel variant="wood" className="cb-frame">
-        <div className="cb-grid" style={{ width: sq * 8, height: sq * 8 }} onClick={handleClick}>
-          <BoardArt sq={sq} view={playerColor} lastMove={lastMove} selected={selected} checkSquare={checkSquare} />
+        <div
+          className={`cb-grid${held ? " cb-grid--carrying" : ""}`}
+          style={{ width: sq * 8, height: sq * 8 }}
+          onClick={handleClick}
+          onMouseMove={handleMouseMove}
+        >
+          <BoardArt
+            sq={sq}
+            view={playerColor}
+            lastMove={lastMove}
+            selected={selected}
+            targets={targets}
+            team={playerColor === "w" ? "p1" : "p2"}
+            checkSquare={checkSquare}
+          />
           {displaySquares(playerColor).map((name, i) => {
-            const code = board[name];
+            const code = name === held ? undefined : board[name];
             const ghost = ghosts.find((g) => g.square === name);
             const hop = hops[name];
+            const drop = !reduced && name === shown.placed;
             return (
               <div
                 key={name}
-                className={`cb-sq${hop || ghost ? " cb-sq--anim" : ""}`}
+                className={`cb-sq${hop || drop || ghost ? " cb-sq--anim" : ""}`}
                 data-square={name}
                 style={{ left: (i % 8) * sq, top: Math.floor(i / 8) * sq, width: sq, height: sq }}
               >
-                {ghost && <GhostSprite code={ghost.piece} sq={sq} />}
+                {ghost && <GhostSprite code={ghost.piece} sq={sq} hitMs={captor === shown.placed ? DROP_HIT_MS : undefined} />}
                 {code && (
                   <PieceSprite
-                    key={hop ? `${code}-arrived` : code}
+                    key={hop || drop ? `${code}-arrived` : code}
                     code={code}
                     sq={sq}
                     seed={seedOf(name)}
                     hop={hop}
+                    drop={drop}
                     victor={name === captor}
                     checked={name === checkSquare}
-                    lifted={name === selected}
                     idle={!reduced && text === null && code[0] === turn}
                     motion={!reduced}
                   />
@@ -156,6 +202,11 @@ export function ChessBoard({ fen, whiteTime, blackTime, playerColor, onMove, gam
               </div>
             );
           })}
+          {held && board[held] && (
+            <div ref={handRef} className="cb-hand" style={{ width: sq, height: sq, transform: handTransform }}>
+              <PieceSprite code={board[held]} sq={sq} seed={seedOf(held)} victor={false} checked={false} carried idle={false} motion={!reduced} />
+            </div>
+          )}
         </div>
         {[...files].map((f, i) => (
           <span key={f} className="cb-coord" style={{ ...coordStyle, left: frame + 3 + (i + 0.5) * sq - 4, bottom: Math.max(2, (frame - coordStyle.fontSize) / 2 - 2) }}>

@@ -9,6 +9,9 @@ export interface BoardArtProps {
   view: Color;
   lastMove: string[];
   selected: string | null;
+  /** Legal targets of the picked-up piece, lit in the mover's team colour. */
+  targets: string[];
+  team: "p1" | "p2";
   checkSquare: string | null;
 }
 
@@ -21,7 +24,7 @@ const CORNERS: { square: string; kind: "moss" | "ash" }[] = [
 ];
 
 /** The painted squares, corner moss and ash, and the square highlights; pieces are drawn above it. */
-export function BoardArt({ sq, view, lastMove, selected, checkSquare }: BoardArtProps) {
+export function BoardArt({ sq, view, lastMove, selected, targets, team, checkSquare }: BoardArtProps) {
   const id = useId();
   const art = useMemo(() => boardArt(sq), [sq]);
   const names = useMemo(() => displaySquares(view), [view]);
@@ -93,6 +96,18 @@ export function BoardArt({ sq, view, lastMove, selected, checkSquare }: BoardArt
           <path d={shape(s).d} fill="var(--earth-hay-gold)" opacity="0.55" />
           <path d={shape(s).d} fill={`url(#${id}-hatch)`} />
         </g>
+      ))}
+      {targets.map((s) => (
+        <path
+          key={s}
+          className="cb-target"
+          d={shape(s).d}
+          fill={`var(--team-${team}-highlight)`}
+          fillOpacity="0.55"
+          stroke={`var(--team-${team}-base)`}
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
       ))}
       {checkSquare && <circle className="cb-glow" cx={center(checkSquare).cx} cy={center(checkSquare).cy} r={sq * 0.62} fill={`url(#${id}-glow)`} />}
       {selected && (

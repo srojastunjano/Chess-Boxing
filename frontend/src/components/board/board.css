@@ -76,6 +76,23 @@
   pointer-events: auto;
 }
 
+/* The piece in hand floats above everything and never takes the click meant for the square under it. */
+.cb-grid--carrying {
+  cursor: grabbing;
+}
+
+.cb-hand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.cb-hand .cb-piece {
+  pointer-events: none;
+}
+
 .cb-piece canvas,
 .cb-ghost canvas {
   position: absolute;
